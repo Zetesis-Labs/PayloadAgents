@@ -1,5 +1,18 @@
 # @zetesis/payload-agents-metrics
 
+## [1.5.1](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-metrics-v1.5.0...payload-agents-metrics-v1.5.1) (2026-12-06)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @zetesis/agent-ui bumped to 0.1.6
+    * @zetesis/payload-agents-core bumped to 0.8.1
+  * peerDependencies
+    * @zetesis/agent-ui bumped to 0.1.6
+    * @zetesis/payload-agents-core bumped to 0.8.1
+
 ## [1.5.0](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-metrics-v1.4.1...payload-agents-metrics-v1.5.0) (2026-07-06)
 
 
