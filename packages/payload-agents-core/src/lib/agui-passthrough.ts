@@ -25,6 +25,15 @@
  * to emit `agno_run_completed`. The fallback is tagged `source:
  * "estimate"` in the onRunCompleted payload so the canonical ledger
  * never confuses real metrics with guesses.
+ *
+ * A run fails when the runtime sends `RUN_ERROR`, when Agno reports a
+ * `RunError` as a `RAW` event (it does so for model and tool errors and
+ * still closes with `RUN_FINISHED`), when the stream breaks, or when it
+ * ends without a terminal event. Then `onRunFailed` runs first, so a
+ * quota hands the run back before the browser hears of it, and the
+ * browser gets one `RUN_ERROR` of ours: what went wrong inside stays in
+ * the server log. A run the browser stops is not a failure: the answer
+ * was on its way, so it is not handed back.
  */
 
 import type { RunQuotaState } from '../types'
@@ -39,6 +48,10 @@ interface UsageSnapshot {
 }
 
 export type OnStreamRunCompleted = (data: { metrics: Record<string, unknown>; runId?: string }) => void
+
+export type OnStreamRunFailed = () => Promise<void>
+
+export const RUN_FAILED_CODE = 'run_failed'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -117,6 +130,28 @@ interface StreamState {
   accumulatedChars: number
   runId?: string
   realMetrics?: AgnoRunMetrics
+  failure?: string
+}
+
+function isAgnoRunError(ev: AGUIEvent): boolean {
+  if (ev.type !== 'RAW' || typeof ev.event !== 'object' || ev.event === null) return false
+  return (ev.event as { event?: unknown }).event === 'RunError'
+}
+
+function describeFailure(detail: unknown, fallback: string): string {
+  return typeof detail === 'string' && detail ? detail.slice(0, 500) : fallback
+}
+
+function observeFailure(ev: AGUIEvent, state: StreamState): boolean {
+  if (ev.type === 'RUN_ERROR') {
+    state.failure = describeFailure(ev.message, 'RUN_ERROR from the runtime')
+    return true
+  }
+  if (isAgnoRunError(ev)) {
+    state.failure = describeFailure((ev.event as { content?: unknown }).content, 'RunError from Agno')
+    return true
+  }
+  return false
 }
 
 function observeContent(ev: AGUIEvent, state: StreamState): boolean {
@@ -162,11 +197,11 @@ function reportRunCompleted(callback: OnStreamRunCompleted, state: StreamState):
   }
 }
 
-function emitErrorAndClose(controller: ReadableStreamDefaultController<Uint8Array>, err: unknown): void {
+function emitErrorAndClose(controller: ReadableStreamDefaultController<Uint8Array>): void {
   try {
     controller.enqueue(
       encoder.encode(
-        `data: ${JSON.stringify({ type: 'RUN_ERROR', message: err instanceof Error ? err.message : 'Stream error' })}\n\n`
+        `data: ${JSON.stringify({ type: 'RUN_ERROR', timestamp: Date.now(), message: 'The agent could not answer', code: RUN_FAILED_CODE })}\n\n`
       )
     )
   } catch {
@@ -177,6 +212,23 @@ function emitErrorAndClose(controller: ReadableStreamDefaultController<Uint8Arra
   } catch {
     /* already closed */
   }
+}
+
+async function failRun(
+  controller: ReadableStreamDefaultController<Uint8Array>,
+  reason: string,
+  runId: string | undefined,
+  onRunFailed: OnStreamRunFailed | undefined
+): Promise<void> {
+  console.error('[chat] agent run failed:', { runId, reason })
+  if (onRunFailed) {
+    try {
+      await onRunFailed()
+    } catch (err) {
+      console.error('[chat] onRunFailed callback failed:', err)
+    }
+  }
+  emitErrorAndClose(controller)
 }
 
 function flushHeldTerminal(
@@ -193,13 +245,43 @@ function flushHeldTerminal(
   controller.enqueue(heldTerminal)
 }
 
+/** Hands every complete `\n\n`-terminated frame in `buffer` to `handleFrame` and returns what is left. */
+function takeFrames(buffer: string, handleFrame: (frame: string) => void): string {
+  let rest = buffer
+  let frameEnd = rest.indexOf('\n\n')
+  while (frameEnd !== -1) {
+    handleFrame(rest.slice(0, frameEnd + 2))
+    rest = rest.slice(frameEnd + 2)
+    frameEnd = rest.indexOf('\n\n')
+  }
+  return rest
+}
+
+async function endRun(
+  controller: ReadableStreamDefaultController<Uint8Array>,
+  heldTerminal: Uint8Array | null,
+  state: StreamState,
+  usage: UsageSnapshot,
+  quota: RunQuotaState | null | undefined,
+  onRunFailed: OnStreamRunFailed | undefined
+): Promise<void> {
+  if (heldTerminal && !state.failure) {
+    flushHeldTerminal(controller, heldTerminal, usage, state, quota)
+    controller.close()
+    return
+  }
+  await failRun(controller, state.failure ?? 'stream ended before the run finished', state.runId, onRunFailed)
+}
+
 export function passthroughAguiStream(
   upstreamBody: ReadableStream<Uint8Array>,
   usage: UsageSnapshot,
   onRunCompleted?: OnStreamRunCompleted,
-  quota?: RunQuotaState | null
+  quota?: RunQuotaState | null,
+  onRunFailed?: OnStreamRunFailed
 ): ReadableStream<Uint8Array> {
   const reader = upstreamBody.getReader()
+  let stoppedByBrowser = false
 
   return new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -214,6 +296,7 @@ export function passthroughAguiStream(
           heldTerminal = encoder.encode(frameWithSeparator)
           return
         }
+        if (ev && observeFailure(ev, state)) return
         observeEvent(ev, state)
         controller.enqueue(encoder.encode(frameWithSeparator))
       }
@@ -222,29 +305,24 @@ export function passthroughAguiStream(
         while (true) {
           const { done, value } = await reader.read()
           if (done) break
-          buffer += decoder.decode(value, { stream: true })
-          let frameEnd = buffer.indexOf('\n\n')
-          while (frameEnd !== -1) {
-            const frame = buffer.slice(0, frameEnd + 2)
-            buffer = buffer.slice(frameEnd + 2)
-            handleFrame(frame)
-            frameEnd = buffer.indexOf('\n\n')
-          }
+          buffer = takeFrames(buffer + decoder.decode(value, { stream: true }), handleFrame)
         }
 
         // Trailing frame without `\n\n` (rare, defensive).
         if (buffer.trim()) handleFrame(`${buffer}\n\n`)
 
-        if (heldTerminal) flushHeldTerminal(controller, heldTerminal, usage, state, quota)
+        if (stoppedByBrowser) return
 
-        controller.close()
+        await endRun(controller, heldTerminal, state, usage, quota, onRunFailed)
 
         if (onRunCompleted) reportRunCompleted(onRunCompleted, state)
       } catch (err) {
-        emitErrorAndClose(controller, err)
+        if (stoppedByBrowser) return
+        await failRun(controller, err instanceof Error ? err.message : String(err), state.runId, onRunFailed)
       }
     },
     async cancel(reason) {
+      stoppedByBrowser = true
       try {
         await reader.cancel(reason)
       } catch {
