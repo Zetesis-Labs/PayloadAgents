@@ -1,5 +1,12 @@
 # @zetesis/payload-agents-core
 
+## [0.8.1](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-core-v0.8.0...payload-agents-core-v0.8.1) (2026-12-06)
+
+
+### Features
+
+* **payload-agents-core:** optional run quota claimed before each chat run ([#144](https://github.com/Zetesis-Labs/PayloadAgents/issues/144)) ([3371ae5](https://github.com/Zetesis-Labs/PayloadAgents/commit/3371ae5e27ea2c38e711a3f526a5c0ca6797344b))
+
 ## [0.8.0](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-core-v0.7.1...payload-agents-core-v0.8.0) (2026-07-06)
 
 

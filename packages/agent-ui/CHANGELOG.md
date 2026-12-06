@@ -1,5 +1,12 @@
 # @zetesis/agent-ui
 
+## [0.1.6](https://github.com/Zetesis-Labs/PayloadAgents/compare/agent-ui-v0.1.5...agent-ui-v0.1.6) (2026-12-06)
+
+
+### Features
+
+* **payload-agents-core:** optional run quota claimed before each chat run ([#144](https://github.com/Zetesis-Labs/PayloadAgents/issues/144)) ([3371ae5](https://github.com/Zetesis-Labs/PayloadAgents/commit/3371ae5e27ea2c38e711a3f526a5c0ca6797344b))
+
 ## [0.1.5](https://github.com/Zetesis-Labs/PayloadAgents/compare/agent-ui-v0.1.4...agent-ui-v0.1.5) (2026-06-18)
 
 
