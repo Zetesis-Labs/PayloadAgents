@@ -42,6 +42,56 @@ export type ValidateSessionOwnership = (
  */
 export type CollectionOverrides = (current: CollectionConfig) => CollectionConfig
 
+// ── Run quota ─────────────────────────────────────────────────────────────
+
+/** Where a person stands on a quota counted in runs (one message sent = one run). */
+export interface RunQuotaState {
+  /** What one run is called in the UI, e.g. `'preguntas'`. */
+  unit: string
+  used: number
+  limit: number
+  /** When the next run frees up (ISO 8601); omit while there is room. */
+  resetAt?: string
+}
+
+/** Why a run is refused, written for the person who sent the message. */
+export interface ChatRefusal {
+  message: string
+  /** A way to keep going elsewhere, shown as a link under the message. */
+  action?: { label: string; href: string }
+  /** When the person can send again (ISO 8601). */
+  resetAt?: string
+}
+
+export type RunQuotaClaim =
+  | {
+      allowed: true
+      state: RunQuotaState
+      /** Gives the run back. Called when the agent-runtime cannot be reached, so nobody pays for a run that never started. */
+      release?: () => Promise<void>
+    }
+  | { allowed: false; refusal: ChatRefusal; state?: RunQuotaState }
+
+export interface RunQuotaContext {
+  user: TypedUser
+  payload: Payload
+}
+
+/**
+ * A quota counted in runs instead of tokens, owned by the consumer: the plugin asks before every run and shows the
+ * state in the chat. Both functions return `null` for people whose runs are not counted.
+ */
+export interface RunQuota {
+  /** The person's state now, for the usage bar. */
+  read: (ctx: RunQuotaContext) => Promise<RunQuotaState | null>
+  /**
+   * Counts one run, or refuses it. Called after every other check passes and right before the run reaches the
+   * agent-runtime. Must be atomic: concurrent messages from the same person must not overshoot the limit. A throw
+   * refuses the run with 503.
+   */
+  claim: (ctx: RunQuotaContext & { req: PayloadRequest; agentSlug: string }) => Promise<RunQuotaClaim | null>
+}
+
 /**
  * Plugin configuration for `agentPlugin()`.
  */
@@ -168,6 +218,13 @@ export interface AgentPluginConfig {
   onRunCompleted?: OnRunCompleted
 
   /**
+   * Optional quota counted in runs, on top of the daily token budget. When set, each message must be claimed before it
+   * reaches the runtime; a refusal answers 429 with the consumer's message and action, and the usage bar shows the
+   * quota instead of tokens.
+   */
+  runQuota?: RunQuota
+
+  /**
    * Curated model catalog backed by a LiteLLM gateway.
    *
    * When set, `llmModel` stops being free text: the plugin exposes
@@ -189,6 +246,12 @@ export interface AgentPluginConfig {
     masterKey?: string
     /** Catalog cache TTL in ms. Default: 60_000. */
     cacheTtlMs?: number
+    /**
+     * Mint and sync one LiteLLM virtual key per agent (with its budget and rate limits). Default: `true`. Needs a
+     * LiteLLM backed by a database; with `false` the agents carry no key or limits, no sync job is registered, and
+     * the runtime keeps calling LiteLLM with its own key.
+     */
+    virtualKeys?: boolean
   }
 }
 
@@ -276,5 +339,6 @@ export interface ResolvedPluginConfig {
   mediaCollectionSlug: string
   collectionOverrides: CollectionOverrides | undefined
   onRunCompleted: OnRunCompleted | undefined
-  modelCatalog: { gatewayUrl: string; masterKey: string; cacheTtlMs: number }
+  runQuota: RunQuota | undefined
+  modelCatalog: { gatewayUrl: string; masterKey: string; cacheTtlMs: number; virtualKeys: boolean }
 }

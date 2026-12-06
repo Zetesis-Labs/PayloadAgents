@@ -27,6 +27,8 @@
  * never confuses real metrics with guesses.
  */
 
+import type { RunQuotaState } from '../types'
+import { quotaPayload } from './run-quota'
 import { effectiveTokensFromMetrics } from './token-usage'
 
 interface UsageSnapshot {
@@ -51,12 +53,13 @@ function customEventBytes(name: string, value: unknown): Uint8Array {
   return encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)
 }
 
-function usagePayload(usage: UsageSnapshot, extraTokens = 0) {
+export function usagePayload(usage: UsageSnapshot, extraTokens = 0, quota?: RunQuotaState | null) {
   return {
     daily_limit: usage.limit,
     daily_used: usage.used + extraTokens,
     daily_remaining: Math.max(0, usage.remaining - extraTokens),
-    reset_at: usage.reset_at
+    reset_at: usage.reset_at,
+    ...(quota ? { quota: quotaPayload(quota) } : {})
   }
 }
 
@@ -180,19 +183,21 @@ function flushHeldTerminal(
   controller: ReadableStreamDefaultController<Uint8Array>,
   heldTerminal: Uint8Array,
   usage: UsageSnapshot,
-  state: StreamState
+  state: StreamState,
+  quota: RunQuotaState | null | undefined
 ): void {
   // Slot the usage CUSTOM in just before the held RUN_FINISHED so it
   // lands inside the legal window for AG-UI's verifyEvents.
   const runTokens = state.realMetrics ? tokensFromMetrics(state.realMetrics) : Math.ceil(state.accumulatedChars / 4)
-  controller.enqueue(customEventBytes('usage', usagePayload(usage, runTokens)))
+  controller.enqueue(customEventBytes('usage', usagePayload(usage, runTokens, quota)))
   controller.enqueue(heldTerminal)
 }
 
 export function passthroughAguiStream(
   upstreamBody: ReadableStream<Uint8Array>,
   usage: UsageSnapshot,
-  onRunCompleted?: OnStreamRunCompleted
+  onRunCompleted?: OnStreamRunCompleted,
+  quota?: RunQuotaState | null
 ): ReadableStream<Uint8Array> {
   const reader = upstreamBody.getReader()
 
@@ -230,7 +235,7 @@ export function passthroughAguiStream(
         // Trailing frame without `\n\n` (rare, defensive).
         if (buffer.trim()) handleFrame(`${buffer}\n\n`)
 
-        if (heldTerminal) flushHeldTerminal(controller, heldTerminal, usage, state)
+        if (heldTerminal) flushHeldTerminal(controller, heldTerminal, usage, state, quota)
 
         controller.close()
 

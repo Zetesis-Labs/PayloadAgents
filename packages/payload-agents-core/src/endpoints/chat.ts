@@ -6,8 +6,9 @@
  *   2. Body is a standard AG-UI `RunAgentInput` document.
  *   3. We resolve the agent slug from the URL or body, load the agent
  *      from Payload (access control filters by tenant via
- *      `overrideAccess: false`), check the daily token budget, and
- *      compute / validate the session id.
+ *      `overrideAccess: false`), check the daily token budget,
+ *      compute / validate the session id, and claim the run against
+ *      the consumer's `runQuota` when there is one.
  *   4. We forward the unchanged `RunAgentInput` to the runtime
  *      (`POST {runtimeUrl}/agents/{slug}/agui`) with `forwarded_props`
  *      enriched with `user_id`, then stream the AG-UI events back to
@@ -19,6 +20,7 @@ import type { PayloadHandler, Where } from 'payload'
 import { z } from 'zod'
 import type { OnStreamRunCompleted } from '../lib/agui-passthrough'
 import { passthroughAguiStream } from '../lib/agui-passthrough'
+import { claimRun } from '../lib/run-quota'
 import { runtimeFetch } from '../lib/runtime-client'
 import { getTokenUsage } from '../lib/token-usage'
 import { getUserId } from '../lib/user'
@@ -253,13 +255,17 @@ export function createChatHandler(config: ResolvedPluginConfig): PayloadHandler 
         signal: AbortSignal.timeout(120_000)
       })
 
+    const claim = await claimRun(config.runQuota, { user, payload, req, agentSlug: agentSlugValue })
+    if (!claim.ok) return claim.response
+
     const upstream = await callRuntimeOnce(callRuntime)
     if (!upstream?.body) {
+      await claim.release()
       return Response.json(SERVICE_UNAVAILABLE, { status: 503 })
     }
 
     const onRunCompleted = buildOnRunCompleted(config, { agent, userId, agentSlug: agentSlugValue, sessionId }, payload)
-    const stream = passthroughAguiStream(upstream.body, usage, onRunCompleted)
+    const stream = passthroughAguiStream(upstream.body, usage, onRunCompleted, claim.state)
 
     return new Response(stream, {
       headers: {

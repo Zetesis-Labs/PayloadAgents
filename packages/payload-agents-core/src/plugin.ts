@@ -72,10 +72,12 @@ function resolveConfig(userConfig: AgentPluginConfig): ResolvedPluginConfig {
     mediaCollectionSlug: userConfig.mediaCollectionSlug,
     collectionOverrides: userConfig.collectionOverrides,
     onRunCompleted: userConfig.onRunCompleted,
+    runQuota: userConfig.runQuota,
     modelCatalog: {
       gatewayUrl,
       masterKey,
-      cacheTtlMs: userConfig.modelCatalog.cacheTtlMs ?? 60_000
+      cacheTtlMs: userConfig.modelCatalog.cacheTtlMs ?? 60_000,
+      virtualKeys: userConfig.modelCatalog.virtualKeys ?? true
     }
   }
 }
@@ -159,10 +161,15 @@ export function agentPlugin(userConfig: AgentPluginConfig): Plugin {
       handler: createModelsListHandler(config)
     })
 
-    return {
+    const withAgents: Config = {
       ...incomingConfig,
       collections: [...(incomingConfig.collections ?? []), agentsCollection],
-      endpoints: [...endpointList(incomingConfig.endpoints), ...endpoints],
+      endpoints: [...endpointList(incomingConfig.endpoints), ...endpoints]
+    }
+    if (!config.modelCatalog.virtualKeys) return withAgents
+
+    return {
+      ...withAgents,
       jobs: buildLiteLlmJobs(incomingConfig.jobs, config),
       onInit: async payload => {
         await incomingOnInit?.(payload)

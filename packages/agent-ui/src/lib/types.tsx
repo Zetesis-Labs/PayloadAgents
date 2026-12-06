@@ -49,9 +49,28 @@ export interface ToolCall {
   isLoading?: boolean
 }
 
+/** A quota counted in runs (one message sent = one run), set by the portal on top of the token budget. */
+export interface QuotaSnapshot {
+  /** What one run is called, e.g. `'preguntas'`. */
+  unit: string
+  used: number
+  limit: number
+  remaining: number
+  /** When the next run frees up; null while there is room. */
+  reset_at: string | null
+}
+
 export interface UsageSnapshot {
   daily_limit: number
   daily_used: number
   daily_remaining: number
   reset_at: string
+  /** Present when the portal counts this person's runs: the bar shows it instead of tokens. */
+  quota?: QuotaSnapshot
+}
+
+/** A way out offered with a refusal, shown as a link under its message. */
+export interface LimitAction {
+  label: string
+  href: string
 }

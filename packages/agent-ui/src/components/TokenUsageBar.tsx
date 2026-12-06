@@ -5,11 +5,16 @@ import type { FC } from 'react'
 import { cn } from '../lib/utils'
 import { useAgentChat } from '../runtime/AgentChatProvider'
 
+/** The day's tokens, or the portal's run quota when it counts this person's messages instead. */
 export const TokenUsageBar: FC = () => {
   const { usage } = useAgentChat()
   if (!usage) return null
 
-  const percentage = usage.daily_limit > 0 ? Math.min((usage.daily_used / usage.daily_limit) * 100, 100) : 0
+  const quota = usage.quota
+  const used = quota ? quota.used : usage.daily_used
+  const limit = quota ? quota.limit : usage.daily_limit
+  const unit = quota ? quota.unit : 'tokens'
+  const percentage = limit > 0 ? Math.min((used / limit) * 100, 100) : 0
   const gradient =
     percentage > 80
       ? 'from-red-500 to-red-600'
@@ -21,7 +26,7 @@ export const TokenUsageBar: FC = () => {
     <div className="px-4 py-2 border-b border-border/50">
       <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
         <span>
-          {usage.daily_used.toLocaleString()} / {usage.daily_limit.toLocaleString()} tokens
+          {used.toLocaleString()} / {limit.toLocaleString()} {unit}
         </span>
         <span>{percentage.toFixed(0)}%</span>
       </div>
