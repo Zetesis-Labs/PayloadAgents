@@ -1,5 +1,12 @@
 # @zetesis/payload-agents-core
 
+## [0.8.2](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-core-v0.8.1...payload-agents-core-v0.8.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **payload-agents-core:** give a failed run back to the quota and keep its error inside ([aab7e18](https://github.com/Zetesis-Labs/PayloadAgents/commit/aab7e18d4c23551f70b29eb16940b8d7bc3360d6))
+
 ## [0.8.1](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-core-v0.8.0...payload-agents-core-v0.8.1) (2026-12-06)
 
 

@@ -1,5 +1,12 @@
 # @zetesis/agent-ui
 
+## [0.1.7](https://github.com/Zetesis-Labs/PayloadAgents/compare/agent-ui-v0.1.6...agent-ui-v0.1.7) (2026-12-06)
+
+
+### Bug Fixes
+
+* **agent-ui:** say the assistant could not answer instead of an empty answer ([058e19d](https://github.com/Zetesis-Labs/PayloadAgents/commit/058e19d0cdf323a1856952fcef7c010ae49a2883))
+
 ## [0.1.6](https://github.com/Zetesis-Labs/PayloadAgents/compare/agent-ui-v0.1.5...agent-ui-v0.1.6) (2026-12-06)
 
 
