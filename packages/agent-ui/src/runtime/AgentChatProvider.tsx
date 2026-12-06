@@ -5,7 +5,7 @@ import type { ThreadHistoryAdapter } from '@assistant-ui/core'
 import { AssistantRuntimeProvider, ExportedMessageRepository, type ThreadMessageLike } from '@assistant-ui/react'
 import { useAgUiRuntime } from '@assistant-ui/react-ag-ui'
 import { createContext, type FC, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { refusalFromError } from '../lib/refusal'
+import { alertForRunError, RUN_FAILED_MESSAGE } from '../lib/refusal'
 import type { LimitAction, LinkComponent, UsageSnapshot } from '../lib/types'
 
 /**
@@ -151,19 +151,31 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
     if (msg === null) setLimitAction(null)
   }, [])
 
+  const usageUrl = endpoint.endsWith('/') ? `${endpoint}usage` : `${endpoint}/usage`
+
+  const refreshUsage = useCallback(
+    (isCurrent: () => boolean = () => true) => {
+      fetch(usageUrl, headers ? { headers } : undefined)
+        .then(r => (r.ok ? (r.json() as Promise<UsageSnapshot>) : null))
+        .then(data => {
+          if (isCurrent() && data) setUsage(data)
+        })
+        .catch(() => {})
+    },
+    [usageUrl, headers]
+  )
+
+  // A failed run may have been given back to the person's quota, so the bar is read again.
   const showRunError = useCallback(
     (err: unknown) => {
-      const refusal = refusalFromError(err)
-      if (!refusal) {
-        setLimitError(err instanceof Error ? err.message : 'Run failed')
-        return
-      }
-      setLimitErrorState(refusal.message)
-      setLimitAction(refusal.action)
-      const quota = refusal.quota
+      const alert = alertForRunError(err)
+      setLimitErrorState(alert.message)
+      setLimitAction(alert.action)
+      const quota = alert.quota
       if (quota) setUsage(current => (current ? { ...current, quota } : current))
+      else refreshUsage()
     },
-    [setLimitError]
+    [refreshUsage]
   )
   const [runCount, setRunCount] = useState(0)
 
@@ -182,23 +194,17 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
   // Eager-load the daily budget snapshot.
   useEffect(() => {
     let cancelled = false
-    const usageUrl = endpoint.endsWith('/') ? `${endpoint}usage` : `${endpoint}/usage`
-    fetch(usageUrl, headers ? { headers } : undefined)
-      .then(r => (r.ok ? (r.json() as Promise<UsageSnapshot>) : null))
-      .then(data => {
-        if (!cancelled && data) setUsage(data)
-      })
-      .catch(() => {})
+    refreshUsage(() => !cancelled)
     return () => {
       cancelled = true
     }
-  }, [endpoint, headers])
+  }, [refreshUsage])
 
   // Subscribe to portal-specific events. Standard AG-UI events
   // (text, tool calls, run lifecycle) are handled by the runtime
   // adapter — we only need RUN_STARTED for the threadId echo, our
   // own CUSTOM events for the usage bar, and RUN_ERROR for the
-  // budget-cap alert.
+  // failure alert.
   useEffect(() => {
     const sub = agent.subscribe({
       onRunStartedEvent: ({ event }) => {
@@ -220,16 +226,16 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
           setUsage(e.value as UsageSnapshot)
         }
       },
-      onRunErrorEvent: ({ event }) => {
-        const msg = (event as { message?: string }).message
-        setLimitError(typeof msg === 'string' && msg ? msg : 'Run failed')
+      onRunErrorEvent: () => {
+        setLimitError(RUN_FAILED_MESSAGE)
+        refreshUsage()
       },
       onRunFinishedEvent: () => {
         setRunCount(c => c + 1)
       }
     })
     return () => sub.unsubscribe()
-  }, [agent, setLimitError])
+  }, [agent, setLimitError, refreshUsage])
 
   // Hydrate the runtime with the loaded thread's messages via the
   // official history adapter; the runtime calls `load()` once on mount
