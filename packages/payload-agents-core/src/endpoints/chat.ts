@@ -265,7 +265,7 @@ export function createChatHandler(config: ResolvedPluginConfig): PayloadHandler 
     }
 
     const onRunCompleted = buildOnRunCompleted(config, { agent, userId, agentSlug: agentSlugValue, sessionId }, payload)
-    const stream = passthroughAguiStream(upstream.body, usage, onRunCompleted, claim.state)
+    const stream = passthroughAguiStream(upstream.body, usage, onRunCompleted, claim.state, claim.release)
 
     return new Response(stream, {
       headers: {
