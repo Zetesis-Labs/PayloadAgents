@@ -27,7 +27,16 @@ export {
 } from './components/ToolCallPart'
 
 // Types
-export type { LinkComponent, LinkComponentProps, Source, ToolCall, UsageSnapshot } from './lib/types'
+export { type ChatRefusal, refusalFromError } from './lib/refusal'
+export type {
+  LimitAction,
+  LinkComponent,
+  LinkComponentProps,
+  QuotaSnapshot,
+  Source,
+  ToolCall,
+  UsageSnapshot
+} from './lib/types'
 export { DefaultLink } from './lib/types'
 export {
   type AgentChatContextValue,

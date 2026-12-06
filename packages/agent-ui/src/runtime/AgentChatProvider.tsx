@@ -4,8 +4,9 @@ import { HttpAgent } from '@ag-ui/client'
 import type { ThreadHistoryAdapter } from '@assistant-ui/core'
 import { AssistantRuntimeProvider, ExportedMessageRepository, type ThreadMessageLike } from '@assistant-ui/react'
 import { useAgUiRuntime } from '@assistant-ui/react-ag-ui'
-import { createContext, type FC, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
-import type { LinkComponent, UsageSnapshot } from '../lib/types'
+import { createContext, type FC, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { refusalFromError } from '../lib/refusal'
+import type { LimitAction, LinkComponent, UsageSnapshot } from '../lib/types'
 
 /**
  * AgentChatProvider — wires an AG-UI compliant endpoint into an
@@ -30,7 +31,10 @@ import type { LinkComponent, UsageSnapshot } from '../lib/types'
 export interface AgentChatContextValue {
   usage: UsageSnapshot | null
   limitError: string | null
+  /** Clearing the error (`null`) clears its action too. */
   setLimitError: (msg: string | null) => void
+  /** The way out the server offered with its refusal, if any. */
+  limitAction: LimitAction | null
   threadId: string | null
   agentName?: string
   generateHref?: GenerateHref
@@ -138,8 +142,29 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
   children
 }) => {
   const [usage, setUsage] = useState<UsageSnapshot | null>(null)
-  const [limitError, setLimitError] = useState<string | null>(null)
+  const [limitError, setLimitErrorState] = useState<string | null>(null)
+  const [limitAction, setLimitAction] = useState<LimitAction | null>(null)
   const [threadId, setThreadId] = useState<string | null>(initialThreadId ?? null)
+
+  const setLimitError = useCallback((msg: string | null) => {
+    setLimitErrorState(msg)
+    if (msg === null) setLimitAction(null)
+  }, [])
+
+  const showRunError = useCallback(
+    (err: unknown) => {
+      const refusal = refusalFromError(err)
+      if (!refusal) {
+        setLimitError(err instanceof Error ? err.message : 'Run failed')
+        return
+      }
+      setLimitErrorState(refusal.message)
+      setLimitAction(refusal.action)
+      const quota = refusal.quota
+      if (quota) setUsage(current => (current ? { ...current, quota } : current))
+    },
+    [setLimitError]
+  )
   const [runCount, setRunCount] = useState(0)
 
   const agent = useMemo(
@@ -204,7 +229,7 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
       }
     })
     return () => sub.unsubscribe()
-  }, [agent])
+  }, [agent, setLimitError])
 
   // Hydrate the runtime with the loaded thread's messages via the
   // official history adapter; the runtime calls `load()` once on mount
@@ -224,7 +249,7 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
 
   const runtime = useAgUiRuntime({
     agent,
-    onError: err => setLimitError(err instanceof Error ? err.message : 'Run failed'),
+    onError: showRunError,
     adapters: historyAdapter ? { history: historyAdapter } : undefined
   })
 
@@ -233,13 +258,14 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
       usage,
       limitError,
       setLimitError,
+      limitAction,
       threadId,
       agentName,
       generateHref,
       LinkComponent,
       runCount
     }),
-    [usage, limitError, threadId, agentName, generateHref, LinkComponent, runCount]
+    [usage, limitError, setLimitError, limitAction, threadId, agentName, generateHref, LinkComponent, runCount]
   )
 
   return (
