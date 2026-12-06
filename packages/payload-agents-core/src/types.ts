@@ -246,6 +246,12 @@ export interface AgentPluginConfig {
     masterKey?: string
     /** Catalog cache TTL in ms. Default: 60_000. */
     cacheTtlMs?: number
+    /**
+     * Mint and sync one LiteLLM virtual key per agent (with its budget and rate limits). Default: `true`. Needs a
+     * LiteLLM backed by a database; with `false` the agents carry no key or limits, no sync job is registered, and
+     * the runtime keeps calling LiteLLM with its own key.
+     */
+    virtualKeys?: boolean
   }
 }
 
@@ -334,5 +340,5 @@ export interface ResolvedPluginConfig {
   collectionOverrides: CollectionOverrides | undefined
   onRunCompleted: OnRunCompleted | undefined
   runQuota: RunQuota | undefined
-  modelCatalog: { gatewayUrl: string; masterKey: string; cacheTtlMs: number }
+  modelCatalog: { gatewayUrl: string; masterKey: string; cacheTtlMs: number; virtualKeys: boolean }
 }
