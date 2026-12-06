@@ -28,6 +28,7 @@ export { costBreakdown, effectiveTokens, estimateRunCost } from './lib/cost-calc
 export { decrypt, encrypt, isEncrypted } from './lib/encryption'
 export type { MultiTenantSessionStrategy, MultiTenantSessionStrategyOptions } from './lib/multi-tenant'
 export { multiTenantSessionStrategy } from './lib/multi-tenant'
+export type { QuotaPayload } from './lib/run-quota'
 export { runtimeFetch } from './lib/runtime-client'
 export { defaultBuildSessionId, defaultValidateSessionOwnership } from './lib/session-id'
 export { dedupSources, extractSources } from './lib/sources'
@@ -38,11 +39,16 @@ export type {
   AgentPluginConfig,
   BuildSessionId,
   BuildSessionIdContext,
+  ChatRefusal,
   CollectionOverrides,
   DailyTokenUsage,
   OnRunCompleted,
   ResolvedPluginConfig,
   RunCompletedContext,
+  RunQuota,
+  RunQuotaClaim,
+  RunQuotaContext,
+  RunQuotaState,
   Source,
   TokenUsageResult,
   ValidateSessionOwnership,

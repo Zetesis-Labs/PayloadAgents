@@ -72,6 +72,7 @@ function resolveConfig(userConfig: AgentPluginConfig): ResolvedPluginConfig {
     mediaCollectionSlug: userConfig.mediaCollectionSlug,
     collectionOverrides: userConfig.collectionOverrides,
     onRunCompleted: userConfig.onRunCompleted,
+    runQuota: userConfig.runQuota,
     modelCatalog: {
       gatewayUrl,
       masterKey,
