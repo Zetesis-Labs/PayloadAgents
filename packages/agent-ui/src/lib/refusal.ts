@@ -46,3 +46,19 @@ export function refusalFromError(error: unknown): ChatRefusal | null {
   if (typeof message !== 'string' || !message.trim()) return null
   return { message, action: actionFrom(action), quota: quotaFrom(quota) }
 }
+
+export const RUN_FAILED_MESSAGE = 'El asistente no ha podido responder. Vuelve a intentarlo en un momento.'
+
+/**
+ * What the chat alert says when a run does not go through: the server's own refusal, the daily token limit answer
+ * (`LimitAlert` reads it to show when the limit resets), or, for anything else, that the assistant could not answer.
+ * Error texts from the server or the network are not written for the person and may say too much.
+ */
+export function alertForRunError(error: unknown): ChatRefusal {
+  const refusal = refusalFromError(error)
+  if (refusal) return refusal
+  if (error instanceof Error && isRecord(error) && error.status === 429) {
+    return { message: error.message, action: null, quota: null }
+  }
+  return { message: RUN_FAILED_MESSAGE, action: null, quota: null }
+}

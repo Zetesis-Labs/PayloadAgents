@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { refusalFromError } from './refusal'
+import { alertForRunError, RUN_FAILED_MESSAGE, refusalFromError } from './refusal'
 
 function httpError(status: number, payload: unknown): Error {
   return Object.assign(new Error(`HTTP ${status}: ${JSON.stringify(payload)}`), { status, payload })
@@ -42,5 +42,30 @@ describe('refusalFromError', () => {
       httpError(429, { message: 'No.', quota: { unit: 'preguntas', used: 28, limit: 30 } })
     )
     expect(refusal?.quota).toEqual({ unit: 'preguntas', used: 28, limit: 30, remaining: 2, reset_at: null })
+  })
+})
+
+describe('alertForRunError', () => {
+  it('is the refusal itself when the server wrote one for the person', () => {
+    const alert = alertForRunError(
+      httpError(429, { message: 'Has hecho tus 30 preguntas.', action: { label: 'Conectar', href: '/conectar-ia' } })
+    )
+    expect(alert).toMatchObject({ message: 'Has hecho tus 30 preguntas.', action: { href: '/conectar-ia' } })
+  })
+
+  it('keeps the daily token limit answer, which the alert reads to show when it resets', () => {
+    const error = httpError(429, { error: 'Daily token limit reached', limit_info: {} })
+    expect(alertForRunError(error)).toEqual({ message: error.message, action: null, quota: null })
+  })
+
+  it('says the assistant could not answer, without what went wrong inside, for any other failure', () => {
+    for (const error of [
+      httpError(503, { error: 'AI service temporarily unavailable' }),
+      new Error('The agent could not answer'),
+      new Error('Failed to fetch'),
+      'boom'
+    ]) {
+      expect(alertForRunError(error)).toEqual({ message: RUN_FAILED_MESSAGE, action: null, quota: null })
+    }
   })
 })

@@ -179,6 +179,9 @@ const AssistantMessage: FC = () => {
 
   const hasText = textParts.some(p => p.text.trim() !== '')
 
+  // A run that was refused or failed leaves an empty answer behind: the alert above the thread says why.
+  if (!isRunning && !hasText && toolParts.length === 0) return null
+
   // Aggregate every tool-call's sources into a single deduped block so
   // the user sees one "Fuentes" list per assistant message, not one
   // per tool call. Matches the pre-migration UX.
