@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-pgvector-v0.1.4...payload-pgvector-v0.1.5) (2026-12-09)
+
+
+### Bug Fixes
+
+* **payload-pgvector:** embed in batches under the per-request limits ([#147](https://github.com/Zetesis-Labs/PayloadAgents/issues/147)) ([eecf08a](https://github.com/Zetesis-Labs/PayloadAgents/commit/eecf08a441a68573c38b762c4d8bcad113d8f4a3))
+
 ## [0.1.4](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-pgvector-v0.1.3...payload-pgvector-v0.1.4) (2026-07-06)
 
 
