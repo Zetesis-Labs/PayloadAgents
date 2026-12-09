@@ -18,7 +18,7 @@ export interface EmbeddingProvider {
   /** Dimensionality of the produced vectors (must match the `vector(N)` column). */
   readonly dimensions: number
 
-  /** Embed a batch of texts. Order of the returned vectors matches the input. */
+  /** Embed any number of texts. Order of the returned vectors matches the input. */
   embed(texts: string[]): Promise<number[][]>
 }
 
@@ -39,6 +39,19 @@ export interface OpenAICompatibleEmbeddingConfig {
    * only when the target model supports dimensionality reduction.
    */
   sendDimensions?: boolean
+  /**
+   * Most texts sent in one request. OpenAI accepts up to 2048 inputs per request.
+   * Defaults to 256.
+   */
+  maxBatchSize?: number
+  /**
+   * Most characters sent in one request. OpenAI also caps the tokens summed over
+   * every input of a request (300k), and a whole book chunked for indexing goes
+   * past it in one call. 300k characters stays under that cap even at two
+   * characters per token, and keeps each request inside its 30 s timeout.
+   * A single text longer than this is still sent, alone. Defaults to 300_000.
+   */
+  maxBatchChars?: number
   /** Optional fetch implementation override (testing). Defaults to global fetch. */
   fetchImpl?: typeof fetch
 }
@@ -56,6 +69,8 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
   private readonly baseUrl: string
   private readonly apiKey: string
   private readonly sendDimensions: boolean
+  private readonly maxBatchSize: number
+  private readonly maxBatchChars: number
   private readonly fetchImpl: typeof fetch
 
   constructor(config: OpenAICompatibleEmbeddingConfig) {
@@ -64,12 +79,37 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
     this.baseUrl = config.baseUrl.replace(/\/$/, '')
     this.apiKey = config.apiKey
     this.sendDimensions = config.sendDimensions ?? false
+    this.maxBatchSize = positiveInteger('maxBatchSize', config.maxBatchSize ?? 256)
+    this.maxBatchChars = positiveInteger('maxBatchChars', config.maxBatchChars ?? 300_000)
     this.fetchImpl = config.fetchImpl ?? fetch
   }
 
   async embed(texts: string[]): Promise<number[][]> {
-    if (texts.length === 0) return []
+    const vectors: number[][] = []
+    for (const batch of this.batches(texts)) {
+      vectors.push(...(await this.embedBatch(batch)))
+    }
+    return vectors
+  }
 
+  private batches(texts: string[]): string[][] {
+    const batches: string[][] = []
+    let current: string[] = []
+    let chars = 0
+    for (const text of texts) {
+      if (current.length > 0 && (current.length >= this.maxBatchSize || chars + text.length > this.maxBatchChars)) {
+        batches.push(current)
+        current = []
+        chars = 0
+      }
+      current.push(text)
+      chars += text.length
+    }
+    if (current.length > 0) batches.push(current)
+    return batches
+  }
+
+  private async embedBatch(texts: string[]): Promise<number[][]> {
     const response = await this.fetchImpl(`${this.baseUrl}/embeddings`, {
       method: 'POST',
       headers: {
@@ -102,4 +142,11 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
     // Preserve request order — some gateways return out-of-order by `index`.
     return [...json.data].sort((a, b) => a.index - b.index).map(item => item.embedding)
   }
+}
+
+function positiveInteger(name: string, value: number): number {
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`${name} must be a positive integer, got ${value}`)
+  }
+  return value
 }
