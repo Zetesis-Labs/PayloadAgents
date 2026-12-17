@@ -23,6 +23,31 @@ export interface PgvectorAdapterOptions {
   ownsPool?: boolean
 }
 
+/** Scope of a taxonomy facet count. `tenant` is mandatory; the lists are optional restrictions. */
+export interface TaxonomyFacetScope {
+  tenant: string
+  /** Only these topics are visible, and only fragments carrying one of them. */
+  taxonomy_slugs?: string[]
+  /** Only fragments in any of these folders. */
+  folder_slugs?: string[]
+}
+
+/** One facet row. `collection` is null for the global rows (all requested collections). */
+export interface TaxonomyFacetRow {
+  collection: string | null
+  value: string
+  /** Fragments (chunks) carrying the topic. */
+  count: number
+  /** Distinct works (collection + parent id) carrying the topic. */
+  document_count: number
+}
+
+const compareFacets = (a: { value: string; count: number }, b: { value: string; count: number }): number => {
+  if (a.count !== b.count) return b.count - a.count
+  if (a.value < b.value) return -1
+  return a.value > b.value ? 1 : 0
+}
+
 /** Map our PgFieldType to a concrete SQL column type. */
 const sqlColumnType = (field: PgFieldSchema): string => {
   switch (field.type) {
@@ -411,6 +436,113 @@ export class PgvectorAdapter implements IndexerAdapter<PgvectorCollectionSchema>
     }
     const [vector] = await this.embeddingProvider.embed([text])
     return this.vectorSearch<TDoc>(collectionName, vector, options)
+  }
+
+  // === Required-column check ===
+
+  /**
+   * Verify that every given registered collection physically has all the given
+   * columns, independently of whether the table holds any rows. Throws on the
+   * first missing table/column so callers can fail a whole call before reading
+   * anything.
+   */
+  async requireColumns(collections: string[], columns: string[]): Promise<void> {
+    for (const name of [...new Set(collections)]) {
+      if (!this.embedInfo.has(name)) throw new Error(`Collection not registered: ${name}`)
+      const result = await this.pool.query<{ attname: string }>(
+        `SELECT a.attname AS attname FROM pg_attribute a
+         JOIN pg_class c ON a.attrelid = c.oid
+         JOIN pg_namespace n ON c.relnamespace = n.oid
+         WHERE n.nspname = $1 AND c.relname = $2 AND a.attname = ANY($3::text[])
+           AND a.attnum > 0 AND NOT a.attisdropped`,
+        [this.schema, name, columns]
+      )
+      const present = new Set(result.rows.map(r => r.attname))
+      const missing = columns.filter(c => !present.has(c))
+      if (missing.length > 0) {
+        throw new Error(`Collection ${name} is missing required column(s): ${missing.join(', ')}`)
+      }
+    }
+  }
+
+  // === Taxonomy facets ===
+
+  /**
+   * Count fragments and works per taxonomy topic, computed entirely in SQL (no
+   * page limit). Requires, on every requested collection table, the columns
+   * `tenant` (text), `taxonomy_slugs` (text[]), `folder_slugs` (text[]) and
+   * `parent_doc_id` — even when `folder_slugs` is not restricted and even when
+   * the table is empty. A missing column fails the whole call (no partial rows).
+   *
+   * - A fragment counts once per distinct topic.
+   * - A work is (collection, parent id); fragments without a usable parent id
+   *   only add to `count`.
+   * - When `taxonomy_slugs` is given, only those topics are returned.
+   * - Rows per collection (in the order requested) precede the global rows
+   *   (`collection: null`); each group is sorted by count desc, value asc.
+   */
+  async countTaxonomyFacets(collections: string[], scope: TaxonomyFacetScope): Promise<TaxonomyFacetRow[]> {
+    if (typeof scope?.tenant !== 'string' || scope.tenant.trim() === '') {
+      throw new Error('countTaxonomyFacets requires a tenant')
+    }
+    if (scope.taxonomy_slugs !== undefined && scope.taxonomy_slugs.length === 0) {
+      throw new Error('countTaxonomyFacets: empty taxonomy_slugs restriction')
+    }
+    if (scope.folder_slugs !== undefined && scope.folder_slugs.length === 0) {
+      throw new Error('countTaxonomyFacets: empty folder_slugs restriction')
+    }
+    const names = [...new Set(collections)]
+    for (const name of names) {
+      if (!this.embedInfo.has(name)) throw new Error(`Collection not registered: ${name}`)
+    }
+    await this.requireColumns(names, ['tenant', 'taxonomy_slugs', 'folder_slugs', 'parent_doc_id'])
+
+    const perCollection: TaxonomyFacetRow[] = []
+    const totals = new Map<string, { count: number; document_count: number }>()
+
+    for (const name of names) {
+      const params: unknown[] = [scope.tenant]
+      const conditions = [`c.${ident('tenant')} = $1`]
+      let topicFilter = ''
+      if (scope.taxonomy_slugs) {
+        params.push(scope.taxonomy_slugs)
+        topicFilter = ` AND v = ANY($${params.length}::text[])`
+      }
+      if (scope.folder_slugs) {
+        params.push(scope.folder_slugs)
+        conditions.push(`c.${ident('folder_slugs')} && $${params.length}::text[]`)
+      }
+      const sql =
+        `SELECT t.value AS value, COUNT(*)::int AS fragment_count, ` +
+        `COUNT(DISTINCT NULLIF(btrim(c.${ident('parent_doc_id')}::text), ''))::int AS work_count ` +
+        `FROM ${this.relName(name)} AS c ` +
+        `CROSS JOIN LATERAL (SELECT DISTINCT v AS value FROM unnest(c.${ident('taxonomy_slugs')}) AS v ` +
+        `WHERE v IS NOT NULL AND v <> ''${topicFilter}) AS t ` +
+        `WHERE ${conditions.join(' AND ')} GROUP BY t.value`
+
+      const result = await this.pool.query<{ value: string; fragment_count: number; work_count: number }>(sql, params)
+      const rows = result.rows
+        .map(r => ({
+          collection: name as string | null,
+          value: String(r.value),
+          count: Number(r.fragment_count),
+          document_count: Number(r.work_count)
+        }))
+        .sort(compareFacets)
+      for (const row of rows) {
+        perCollection.push(row)
+        const total = totals.get(row.value) ?? { count: 0, document_count: 0 }
+        total.count += row.count
+        // Works are identified by collection + parent id, so they never overlap across collections.
+        total.document_count += row.document_count
+        totals.set(row.value, total)
+      }
+    }
+
+    const global: TaxonomyFacetRow[] = [...totals.entries()]
+      .map(([value, t]) => ({ collection: null, value, count: t.count, document_count: t.document_count }))
+      .sort(compareFacets)
+    return [...perCollection, ...global]
   }
 
   // === Optional: Document Query & Partial Update ===
