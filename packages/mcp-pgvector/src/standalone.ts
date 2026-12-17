@@ -43,7 +43,9 @@ const mcp = createPgvectorMcpServer({
       filterColumns: {
         parent_doc_id: 'text',
         slug: 'text',
-        taxonomy_slugs: 'text[]'
+        tenant: 'text',
+        taxonomy_slugs: 'text[]',
+        folder_slugs: 'text[]'
       }
     }
   ]
