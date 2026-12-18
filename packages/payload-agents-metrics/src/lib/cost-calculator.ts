@@ -4,7 +4,9 @@
 
 export type LlmProvider = 'anthropic' | 'openai' | 'google'
 
-const DEFAULT_PRICING: Record<string, { input: number; output: number }> = {
+type Pricing = { input: number; output: number }
+
+const DEFAULT_PRICING: Record<string, Pricing> = {
   // OpenAI
   'gpt-4o-mini': { input: 0.15 / 1_000_000, output: 0.6 / 1_000_000 },
   'gpt-4o': { input: 2.5 / 1_000_000, output: 10 / 1_000_000 },
@@ -19,20 +21,22 @@ const DEFAULT_PRICING: Record<string, { input: number; output: number }> = {
   'gemini-1.5-flash': { input: 0.075 / 1_000_000, output: 0.3 / 1_000_000 }
 }
 
+/** Look up a key as an own property only, ignoring inherited Object properties. */
+function getOwn(table: Record<string, Pricing>, key: string): Pricing | null {
+  if (!Object.prototype.hasOwnProperty.call(table, key)) return null
+  return table[key] ?? null
+}
+
 /** Normalise model names: strip `provider/` prefix and look up both forms. */
-function findPricing(
-  model: string,
-  extra: Record<string, { input: number; output: number }>
-): { input: number; output: number } | null {
-  if (extra[model]) return extra[model]
-  if (DEFAULT_PRICING[model]) return DEFAULT_PRICING[model]
+function findPricing(model: string, extra: Record<string, Pricing>): Pricing | null {
+  const direct = getOwn(extra, model) ?? getOwn(DEFAULT_PRICING, model)
+  if (direct) return direct
 
   // Try without provider prefix
   const slash = model.indexOf('/')
   if (slash > 0) {
     const bare = model.slice(slash + 1)
-    if (extra[bare]) return extra[bare]
-    if (DEFAULT_PRICING[bare]) return DEFAULT_PRICING[bare]
+    return getOwn(extra, bare) ?? getOwn(DEFAULT_PRICING, bare)
   }
 
   return null
