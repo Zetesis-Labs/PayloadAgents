@@ -1,0 +1,42 @@
+{
+  "image": "sha256:f076cdfb49d0a5e1e83346e67b6d23712d47a311bdbcc878c44181d33aa1d322",
+  "inputs": [
+    "biome.json",
+    "packages/payload-agents-metrics/package.json",
+    "packages/payload-agents-metrics/vitest.config.ts",
+    "packages/payload-agents-metrics/src/lib/cost-calculator.spec.ts"
+  ],
+  "format": [
+    "biome",
+    "format",
+    "--write",
+    "packages/payload-agents-metrics/src"
+  ],
+  "test": [
+    "vitest",
+    "run",
+    "--root",
+    "packages/payload-agents-metrics",
+    "--configLoader",
+    "runner",
+    "--reporter=json",
+    "--outputFile=/workspace/vitest.json"
+  ],
+  "report": "vitest.json",
+  "required": [
+    "calculateLlmCost charges input and output independently (no cross-contamination)",
+    "calculateLlmCost computes cost for a known model using default pricing",
+    "calculateLlmCost extraPricing can introduce unknown models",
+    "calculateLlmCost extraPricing overrides DEFAULT_PRICING for the same key",
+    "calculateLlmCost returns zero and warns when pricing is missing",
+    "calculateLlmCost returns zero for zero tokens even with a known model",
+    "calculateLlmCost strips a provider/ prefix to find default pricing",
+    "normalizeProvider accepts provider-prefixed forms like \"anthropic/claude-sonnet-4-6\"",
+    "normalizeProvider is case-insensitive",
+    "normalizeProvider maps anthropic to anthropic",
+    "normalizeProvider maps gemini to google (Agno aliases the Google provider as gemini)",
+    "normalizeProvider maps google to google",
+    "normalizeProvider maps openai to openai",
+    "normalizeProvider returns null for unknown providers"
+  ]
+}
