@@ -4,11 +4,12 @@
     "biome.json",
     "packages/payload-agents-metrics/package.json",
     "packages/payload-agents-metrics/vitest.config.ts",
-    "packages/payload-agents-metrics/src/lib/cost-calculator.spec.ts"
+    "packages/payload-agents-metrics/src/lib/cost-calculator.spec.ts",
+    "packages/payload-agents-metrics/src/lib/cost-calculator.own-keys.spec.ts"
   ],
   "format": [
     "biome",
-    "format",
+    "check",
     "--write",
     "packages/payload-agents-metrics/src"
   ],
@@ -28,6 +29,10 @@
     "calculateLlmCost computes cost for a known model using default pricing",
     "calculateLlmCost extraPricing can introduce unknown models",
     "calculateLlmCost extraPricing overrides DEFAULT_PRICING for the same key",
+    "calculateLlmCost inherited Object property names keeps known, prefixed and overridden model costs",
+    "calculateLlmCost inherited Object property names returns 0 and warns once for constructor",
+    "calculateLlmCost inherited Object property names returns 0 and warns once for openai/toString",
+    "calculateLlmCost inherited Object property names treats inherited names as unknown when extraPricing is supplied",
     "calculateLlmCost returns zero and warns when pricing is missing",
     "calculateLlmCost returns zero for zero tokens even with a known model",
     "calculateLlmCost strips a provider/ prefix to find default pricing",
