@@ -211,6 +211,10 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
 
   const runtime = useAgUiRuntime({
     agent,
+    // Agno opens every run with an empty assistant message that carries the
+    // tool calls and streams the answer as a second one. Joining a run's
+    // messages keeps one bubble per answer: text, tool cards and sources.
+    joinStrategy: 'concat-content',
     onError: showRunError,
     adapters: historyAdapter ? { history: historyAdapter } : undefined
   })
