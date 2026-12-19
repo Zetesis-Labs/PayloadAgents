@@ -1,7 +1,7 @@
 'use client'
 
 import type { ToolCallMessagePart } from '@assistant-ui/core'
-import { ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useMessage } from '@assistant-ui/react'
+import { ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState } from '@assistant-ui/react'
 import { motion } from 'framer-motion'
 import { ArrowRight, ArrowUpIcon, Sparkles, SquareIcon } from 'lucide-react'
 import { type FC, useMemo } from 'react'
@@ -158,6 +158,7 @@ const UserMessage: FC = () => (
 )
 
 const NOOP = () => {}
+const NOOP_ASYNC = async () => {}
 
 const AssistantMessage: FC = () => {
   const { generateHref, LinkComponent, agentName } = useAgentChat()
@@ -167,8 +168,8 @@ const AssistantMessage: FC = () => {
   // tool-calls below — `MessagePrimitive.Parts` would render in the
   // order they arrived (tool calls usually come before the final
   // assistant text).
-  const content = useMessage(state => state.content)
-  const isRunning = useMessage(state => state.status?.type === 'running')
+  const content = useAuiState(s => s.message.content)
+  const isRunning = useAuiState(s => s.message.status?.type === 'running')
 
   const textParts: { idx: number; text: string }[] = []
   const toolParts: { idx: number; part: ToolCallMessagePart }[] = []
@@ -216,6 +217,7 @@ const AssistantMessage: FC = () => {
             }
             addResult={NOOP}
             resume={NOOP}
+            respondToApproval={NOOP_ASYNC}
           />
         ))}
 

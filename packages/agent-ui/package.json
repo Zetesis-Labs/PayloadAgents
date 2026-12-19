@@ -58,10 +58,10 @@
     "react-dom": "^19"
   },
   "dependencies": {
-    "@ag-ui/client": "^0.0.52",
-    "@assistant-ui/core": "^0.1.17",
-    "@assistant-ui/react": "^0.12.28",
-    "@assistant-ui/react-ag-ui": "^0.0.27",
+    "@ag-ui/client": "^1.0.5",
+    "@assistant-ui/core": "^0.3.43",
+    "@assistant-ui/react": "^0.15.43",
+    "@assistant-ui/react-ag-ui": "^0.1.17",
     "@tailwindcss/typography": "^0.5.19",
     "@toon-format/toon": "^2.1.0",
     "clsx": "^2.0.0",
