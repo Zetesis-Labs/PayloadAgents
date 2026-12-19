@@ -22,13 +22,13 @@ import {
 } from 'react'
 import { alertForRunError, RUN_FAILED_MESSAGE } from '../lib/refusal'
 import type { LimitAction, LinkComponent, UsageSnapshot } from '../lib/types'
-import { PortalAgent } from './portal-agent'
+import { createPortalAgent } from './portal-agent'
 
 /**
  * AgentChatProvider — wires an AG-UI compliant endpoint into an
- * assistant-ui v0.12 runtime via the official `@assistant-ui/react-ag-ui`
- * adapter. The transport is `@ag-ui/client`'s `HttpAgent`, subclassed to
- * inject `forwardedProps.agentSlug` on every run so the portal BFF can
+ * assistant-ui 0.15 runtime via the official `@assistant-ui/react-ag-ui`
+ * adapter. The transport is `@ag-ui/client`'s `HttpAgent` with a middleware
+ * that adds `forwardedProps.agentSlug` to every run so the portal BFF can
  * route to the correct agent without leaking that field outside the AG-UI
  * `RunAgentInput` shape.
  *
@@ -172,7 +172,7 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
   // that arrives later is adopted below instead of building a new agent.
   const threadIdAtMount = useRef(initialThreadId)
   const agent = useMemo(
-    () => new PortalAgent({ url: endpoint, headers, agentSlug, threadId: threadIdAtMount.current }),
+    () => createPortalAgent({ url: endpoint, headers, agentSlug, threadId: threadIdAtMount.current }),
     [endpoint, headers, agentSlug]
   )
 

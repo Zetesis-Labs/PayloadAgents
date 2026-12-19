@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PortalAgent } from './portal-agent'
+import { createPortalAgent } from './portal-agent'
 
 const THREAD = 'escohotado-rag-model:2:c3c98567-bdd2-4b83-a777-99e4af3dfb54'
 const RUN = 'mFRCcuL'
@@ -35,12 +35,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('PortalAgent', () => {
+describe('createPortalAgent', () => {
   it('runs a production-shaped stream: thread id, usage, tool call and answer', async () => {
     const fetchMock = vi.fn(async () => sseResponse(productionShapedStream))
     vi.stubGlobal('fetch', fetchMock)
 
-    const agent = new PortalAgent({ url: '/api/chat', agentSlug: 'escohotado-rag-model' })
+    const agent = createPortalAgent({ url: '/api/chat', agentSlug: 'escohotado-rag-model' })
     const seen = { threadId: '', custom: [] as string[], finished: 0, errors: 0 }
     agent.subscribe({
       onRunStartedEvent: ({ event }) => {
@@ -71,10 +71,23 @@ describe('PortalAgent', () => {
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => sseResponse(productionShapedStream))
     vi.stubGlobal('fetch', fetchMock)
 
-    await new PortalAgent({ url: '/api/chat', agentSlug: 'escohotado-rag-model' }).runAgent()
+    await createPortalAgent({ url: '/api/chat', agentSlug: 'escohotado-rag-model' }).runAgent()
 
     const init = fetchMock.mock.calls[0]?.[1]
     const body = JSON.parse(String(init?.body)) as { forwardedProps?: { agentSlug?: string } }
     expect(body.forwardedProps?.agentSlug).toBe('escohotado-rag-model')
+  })
+
+  it('keeps the forwardedProps a run already carries', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => sseResponse(productionShapedStream))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await createPortalAgent({ url: '/api/chat', agentSlug: 'escohotado-rag-model' }).runAgent({
+      forwardedProps: { locale: 'es' }
+    })
+
+    const init = fetchMock.mock.calls[0]?.[1]
+    const body = JSON.parse(String(init?.body)) as { forwardedProps?: Record<string, unknown> }
+    expect(body.forwardedProps).toEqual({ locale: 'es', agentSlug: 'escohotado-rag-model' })
   })
 })

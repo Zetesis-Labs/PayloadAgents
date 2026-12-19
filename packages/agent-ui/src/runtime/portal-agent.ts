@@ -1,45 +1,22 @@
-import { HttpAgent } from '@ag-ui/client'
-
-/** Minimal message shape the HttpAgent accepts at construction time. */
-export interface AGUIMessage {
-  id: string
-  role: 'user' | 'assistant' | 'system' | 'tool'
-  content: string
-}
+import { HttpAgent, type MiddlewareFunction } from '@ag-ui/client'
 
 /**
- * `HttpAgent` subclass that injects portal-specific fields into every
- * `RunAgentInput` without breaking the AG-UI wire format.
+ * Adds the portal's agent slug to the `forwardedProps` of every run, where the BFF reads it to route the run to the
+ * right agent. It changes the outgoing `RunAgentInput` before `HttpAgent` sends it, so the AG-UI wire format stays as
+ * it is and nothing else in the input is touched.
  */
-export class PortalAgent extends HttpAgent {
-  readonly _portalAgentSlug: string
+export function forwardAgentSlug(agentSlug: string): MiddlewareFunction {
+  return (input, next) => next.run({ ...input, forwardedProps: { ...input.forwardedProps, agentSlug } })
+}
 
-  constructor(config: {
-    url: string
-    headers?: Record<string, string>
-    agentSlug: string
-    threadId?: string
-    initialMessages?: AGUIMessage[]
-  }) {
-    super({
-      url: config.url,
-      headers: config.headers,
-      threadId: config.threadId,
-      initialMessages: config.initialMessages as never
-    })
-    this._portalAgentSlug = config.agentSlug
-  }
+export interface PortalAgentConfig {
+  url: string
+  headers?: Record<string, string>
+  agentSlug: string
+  threadId?: string
+}
 
-  protected override prepareRunAgentInput(
-    parameters?: Parameters<HttpAgent['runAgent']>[0]
-  ): ReturnType<HttpAgent['prepareRunAgentInput']> {
-    const input = (
-      HttpAgent.prototype as unknown as { prepareRunAgentInput: HttpAgent['prepareRunAgentInput'] }
-    ).prepareRunAgentInput.call(this, parameters)
-    const existing = (input as { forwardedProps?: Record<string, unknown> }).forwardedProps ?? {}
-    return {
-      ...input,
-      forwardedProps: { ...existing, agentSlug: this._portalAgentSlug }
-    }
-  }
+/** A plain `HttpAgent` for the portal's chat endpoint, with the agent slug added to every run. */
+export function createPortalAgent({ url, headers, agentSlug, threadId }: PortalAgentConfig): HttpAgent {
+  return new HttpAgent({ url, headers, threadId }).use(forwardAgentSlug(agentSlug))
 }
