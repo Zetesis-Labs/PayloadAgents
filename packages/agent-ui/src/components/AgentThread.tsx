@@ -1,7 +1,13 @@
 'use client'
 
 import type { ToolCallMessagePart } from '@assistant-ui/core'
-import { ComposerPrimitive, MessagePrimitive, ThreadPrimitive, useAuiState } from '@assistant-ui/react'
+import {
+  ComposerPrimitive,
+  MessagePrimitive,
+  ThreadPrimitive,
+  unstable_useComposerInputHistory,
+  useAuiState
+} from '@assistant-ui/react'
 import { motion } from 'framer-motion'
 import { ArrowRight, ArrowUpIcon, Sparkles, SquareIcon } from 'lucide-react'
 import { type FC, useMemo } from 'react'
@@ -110,38 +116,43 @@ const ThreadWelcome: FC<ThreadWelcomeProps> = ({ title, subtitle, suggestedQuest
 
 /* ── Composer ─────────────────────────────────────────────────────────── */
 
-const Composer: FC = () => (
-  <ComposerPrimitive.Root className="flex w-full items-end max-w-4xl mx-auto">
-    <div className="relative flex w-full flex-col rounded-3xl border border-input bg-background/50 px-4 py-2 shadow-sm transition-all focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary/50">
-      <ComposerPrimitive.Input
-        placeholder="Escribe tu pregunta..."
-        className="w-full resize-none border-none bg-transparent px-2 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-0 max-h-[200px] min-h-[52px] pr-12"
-        rows={1}
-        autoFocus
-      />
-      <div className="absolute bottom-3 right-3 flex items-center justify-center p-1">
-        <ComposerPrimitive.Send asChild>
-          <button
-            type="submit"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/25 transition-all disabled:opacity-50 disabled:shadow-none"
-            aria-label="Enviar mensaje"
-          >
-            <ArrowUpIcon className="h-5 w-5" />
-          </button>
-        </ComposerPrimitive.Send>
-        <ComposerPrimitive.Cancel asChild>
-          <button
-            type="button"
-            className="hidden data-[running=true]:inline-flex h-9 w-9 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow-sm transition-all"
-            aria-label="Cancelar"
-          >
-            <SquareIcon className="h-3 w-3 fill-current" />
-          </button>
-        </ComposerPrimitive.Cancel>
+const Composer: FC = () => {
+  // Up on an empty composer brings back earlier questions, down returns to the draft.
+  const inputHistory = unstable_useComposerInputHistory()
+  return (
+    <ComposerPrimitive.Root className="flex w-full items-end max-w-4xl mx-auto">
+      <div className="relative flex w-full flex-col rounded-3xl border border-input bg-background/50 px-4 py-2 shadow-sm transition-all focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary/50">
+        <ComposerPrimitive.Input
+          {...inputHistory}
+          placeholder="Escribe tu pregunta..."
+          className="w-full resize-none border-none bg-transparent px-2 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-0 max-h-[200px] min-h-[52px] pr-12"
+          rows={1}
+          autoFocus
+        />
+        <div className="absolute bottom-3 right-3 flex items-center justify-center p-1">
+          <ComposerPrimitive.Send asChild>
+            <button
+              type="submit"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/25 transition-all disabled:opacity-50 disabled:shadow-none"
+              aria-label="Enviar mensaje"
+            >
+              <ArrowUpIcon className="h-5 w-5" />
+            </button>
+          </ComposerPrimitive.Send>
+          <ComposerPrimitive.Cancel asChild>
+            <button
+              type="button"
+              className="hidden data-[running=true]:inline-flex h-9 w-9 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow-sm transition-all"
+              aria-label="Cancelar"
+            >
+              <SquareIcon className="h-3 w-3 fill-current" />
+            </button>
+          </ComposerPrimitive.Cancel>
+        </div>
       </div>
-    </div>
-  </ComposerPrimitive.Root>
-)
+    </ComposerPrimitive.Root>
+  )
+}
 
 /* ── Messages ─────────────────────────────────────────────────────────── */
 

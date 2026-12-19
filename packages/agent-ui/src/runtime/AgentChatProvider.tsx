@@ -1,7 +1,13 @@
 'use client'
 
 import type { ThreadHistoryAdapter } from '@assistant-ui/core'
-import { AssistantRuntimeProvider, ExportedMessageRepository, type ThreadMessageLike } from '@assistant-ui/react'
+import {
+  type AssistantRuntime,
+  AssistantRuntimeProvider,
+  ExportedMessageRepository,
+  type ThreadMessageLike,
+  type ThreadRuntime
+} from '@assistant-ui/react'
 import { useAgUiRuntime } from '@assistant-ui/react-ag-ui'
 import {
   createContext,
@@ -82,6 +88,37 @@ export interface AgentChatProviderProps {
   children: ReactNode
 }
 
+/**
+ * Hands a message the server refused before running anything back to the composer, the way assistant-ui does for a
+ * `MessageNotSentError` (which the AG-UI runtime never raises): the question and its empty answer leave the thread
+ * and the text goes back into the composer, so it can be sent again. Nothing happens if the person is already
+ * typing something else or the answer has any content.
+ */
+async function returnUnsentMessage(thread: ThreadRuntime): Promise<void> {
+  const { messages, isRunning } = thread.getState()
+  if (isRunning || thread.composer.getState().text.trim() !== '') return
+
+  let userIndex = messages.length - 1
+  while (userIndex >= 0 && messages[userIndex]?.role !== 'user') userIndex--
+  const question = messages[userIndex]
+  if (!question) return
+  const answers = messages.slice(userIndex + 1)
+  const answered = answers.some(
+    m => m.role !== 'assistant' || m.content.some(part => part.type !== 'text' || part.text.trim() !== '')
+  )
+  if (answered) return
+  const text = question.content.flatMap(part => (part.type === 'text' ? [part.text] : [])).join('')
+  if (text.trim() === '') return
+
+  try {
+    for (const answer of answers.reverse()) await thread.deleteMessage(answer.id)
+    await thread.deleteMessage(question.id)
+  } catch (err) {
+    console.error('[AgentChatProvider] could not take the unsent message out of the thread:', err)
+  }
+  thread.composer.setText(text)
+}
+
 export const AgentChatProvider: FC<AgentChatProviderProps> = ({
   endpoint,
   agentSlug,
@@ -148,14 +185,31 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
     }
   }, [refreshUsage])
 
+  // Whether the current run got as far as the agent: a failure before
+  // its RUN_STARTED means the server never took the message.
+  const runReachedAgent = useRef(false)
+  const runtimeRef = useRef<AssistantRuntime | null>(null)
+
   // Subscribe to portal-specific events. Standard AG-UI events
   // (text, tool calls, run lifecycle) are handled by the runtime
   // adapter — we only need RUN_STARTED for the threadId echo, our
-  // own CUSTOM events for the usage bar, and RUN_ERROR for the
-  // failure alert.
+  // own CUSTOM events for the usage bar, RUN_ERROR for the failure
+  // alert, and the run lifecycle to give back a refused message.
   useEffect(() => {
     const sub = agent.subscribe({
+      onRunInitialized: () => {
+        runReachedAgent.current = false
+      },
+      onRunFailed: () => {
+        if (runReachedAgent.current) return
+        // The runtime settles the failed run after this callback returns.
+        setTimeout(() => {
+          const thread = runtimeRef.current?.thread
+          if (thread) void returnUnsentMessage(thread)
+        }, 0)
+      },
       onRunStartedEvent: ({ event }) => {
+        runReachedAgent.current = true
         const tid = (event as { threadId?: string }).threadId
         if (typeof tid !== 'string') return
         setThreadId(tid)
@@ -208,6 +262,10 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
     onError: showRunError,
     adapters: historyAdapter ? { history: historyAdapter } : undefined
   })
+
+  useEffect(() => {
+    runtimeRef.current = runtime
+  }, [runtime])
 
   // A conversation that loads after mount continues on the server only if
   // nothing has been sent yet: the runtime skips a late history for a

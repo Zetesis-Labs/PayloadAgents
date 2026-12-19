@@ -188,4 +188,42 @@ describe('AgentChatProvider', () => {
     expect(messageTexts()).not.toContain('Pregunta anterior')
     expect(sentThreadIds(fetchMock)[1]).toBe(THREAD)
   })
+
+  it('gives a refused message back to the composer, as if it had never been sent', async () => {
+    stubChatEndpoint(() => Response.json({ message: 'Has llegado al límite de hoy.' }, { status: 429 }))
+    await renderProvider()
+
+    await act(async () => {
+      client().composer.setText('¿Qué pensaba de la religión?')
+      client().composer.send()
+    })
+    await waitForIdle()
+
+    await vi.waitFor(() => {
+      expect(client().composer.getState().text).toBe('¿Qué pensaba de la religión?')
+    })
+    expect(client().thread.getState().messages).toEqual([])
+  })
+
+  it('keeps a message the agent started on in the thread when the run fails', async () => {
+    stubChatEndpoint(() =>
+      sseResponse([
+        { type: 'RUN_STARTED', threadId: THREAD, runId: 'r1' },
+        { type: 'RUN_ERROR', message: 'boom' }
+      ])
+    )
+    await renderProvider()
+
+    await act(async () => {
+      client().composer.setText('¿Qué pensaba de la religión?')
+      client().composer.send()
+    })
+    await waitForIdle()
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10))
+    })
+
+    expect(client().composer.getState().text).toBe('')
+    expect(messageTexts()[0]).toBe('¿Qué pensaba de la religión?')
+  })
 })
