@@ -73,7 +73,6 @@ export interface Config {
     taxonomy: Taxonomy;
     'mcp-search-tokens': McpSearchToken;
     agents: Agent;
-    'llm-usage-events': LlmUsageEvent;
     documents: Document;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -94,7 +93,6 @@ export interface Config {
     taxonomy: TaxonomySelect<false> | TaxonomySelect<true>;
     'mcp-search-tokens': McpSearchTokensSelect<false> | McpSearchTokensSelect<true>;
     agents: AgentsSelect<false> | AgentsSelect<true>;
-    'llm-usage-events': LlmUsageEventsSelect<false> | LlmUsageEventsSelect<true>;
     documents: DocumentsSelect<false> | DocumentsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -420,56 +418,6 @@ export interface Agent {
   createdAt: string;
 }
 /**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "llm-usage-events".
- */
-export interface LlmUsageEvent {
-  id: number;
-  /**
-   * User who triggered the run
-   */
-  user: number | User;
-  /**
-   * Agent FK (may be null if agent was deleted)
-   */
-  agent?: (number | null) | Agent;
-  /**
-   * Persisted independently so records survive agent deletion
-   */
-  agentSlug?: string | null;
-  /**
-   * Agno session_id — groups messages into a conversation
-   */
-  conversationId?: string | null;
-  /**
-   * Agno run_id — unique per event
-   */
-  runId?: string | null;
-  provider: 'anthropic' | 'openai' | 'google';
-  model: string;
-  apiKeySource: 'agent' | 'user';
-  /**
-   * Last 4 chars of the API key used. Never store the raw key.
-   */
-  apiKeyFingerprint?: string | null;
-  inputTokens: number;
-  outputTokens: number;
-  cachedInputTokens?: number | null;
-  totalTokens: number;
-  costUsd: number;
-  /**
-   * Whether costUsd is the LiteLLM gateway's real figure or the static table estimate
-   */
-  costSource?: ('gateway' | 'table') | null;
-  startedAt?: string | null;
-  completedAt: string;
-  latencyMs?: number | null;
-  status: 'success' | 'error';
-  errorCode?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
  * Documents parsed to markdown via LlamaParse.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -665,10 +613,6 @@ export interface PayloadLockedDocument {
         value: number | Agent;
       } | null)
     | ({
-        relationTo: 'llm-usage-events';
-        value: number | LlmUsageEvent;
-      } | null)
-    | ({
         relationTo: 'documents';
         value: number | Document;
       } | null)
@@ -836,34 +780,6 @@ export interface AgentsSelect<T extends boolean = true> {
         description?: T;
         id?: T;
       };
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "llm-usage-events_select".
- */
-export interface LlmUsageEventsSelect<T extends boolean = true> {
-  user?: T;
-  agent?: T;
-  agentSlug?: T;
-  conversationId?: T;
-  runId?: T;
-  provider?: T;
-  model?: T;
-  apiKeySource?: T;
-  apiKeyFingerprint?: T;
-  inputTokens?: T;
-  outputTokens?: T;
-  cachedInputTokens?: T;
-  totalTokens?: T;
-  costUsd?: T;
-  costSource?: T;
-  startedAt?: T;
-  completedAt?: T;
-  latencyMs?: T;
-  status?: T;
-  errorCode?: T;
   updatedAt?: T;
   createdAt?: T;
 }

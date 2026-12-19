@@ -57,7 +57,6 @@ To audit types of a package, follow the playbook manually.
 | `payload-taxonomies` | `.` `.constants` | -- |
 | `payload-lexical-blocks-builder` | `.` `.builder` `.renderer` | -- |
 | `payload-agents-core` | `.` `.client` | -- |
-| `payload-agents-metrics` | `.` `.client` | agent-ui, payload-agents-core |
 | `payload-documents` | `.` `.client` | nexus-queue |
 | `agent-ui` | `.` `.styles.css` | -- |
 | `mcp-typesense` | `.` | -- |
@@ -116,7 +115,6 @@ pnpm test
   | `mcp-typesense` | `packages/mcp-typesense` | `mcp-typesense-v*` |
   | `nexus-queue-ts` | `packages/nexus-queue` | `nexus-queue-ts-v*` |
   | `payload-agents-core` | `packages/payload-agents-core` | `payload-agents-core-v*` |
-  | `payload-agents-metrics` | `packages/payload-agents-metrics` | `payload-agents-metrics-v*` |
   | `payload-documents` | `packages/payload-documents` | `payload-documents-v*` |
   | `payload-indexer` | `packages/payload-indexer` | `payload-indexer-v*` |
   | `payload-lexical-blocks-builder` | `packages/payload-lexical-blocks-builder` | `payload-lexical-blocks-builder-v*` |
@@ -131,7 +129,7 @@ pnpm test
   - `fix(scope): ...` → patch
   - `feat(scope)!: ...` or footer `BREAKING CHANGE:` → major
   - `chore:`, `docs:`, `style:`, `refactor:`, `test:`, `ci:` → no bump
-  - `node-workspace` plugin cascades patches: bumping `payload-indexer` auto-patches `payload-typesense`; bumping `agent-ui` or `payload-agents-core` auto-patches `payload-agents-metrics`.
+  - `node-workspace` plugin cascades patches: bumping `payload-indexer` auto-patches `payload-typesense`.
 
   **Multi-component changes**: write separate commits (one per scope), or a single commit with bullets in the body:
   ```
