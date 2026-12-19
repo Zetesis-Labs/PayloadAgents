@@ -88,6 +88,32 @@ const CollapsiblePre: FC<{ children: string }> = ({ children }) => (
   </motion.div>
 )
 
+/** A tool call is still running until it has a result or an error. */
+export function isToolCallRunning(call: { result?: unknown; isError?: boolean }): boolean {
+  return call.result === undefined && !call.isError
+}
+
+export interface FoldedToolCalls<T> {
+  /** The calls to render: all of them when expanded, otherwise only the current one. */
+  visible: T[]
+  /** More than one call, so the message offers the row that unfolds them. */
+  foldable: boolean
+}
+
+/**
+ * Folds a message's tool calls so a long run does not push the answer down: folded, only the call running now is
+ * shown (the newest one if several are), or the last one once all have finished.
+ */
+export function foldToolCalls<T extends { result?: unknown; isError?: boolean }>(
+  calls: readonly T[],
+  expanded: boolean
+): FoldedToolCalls<T> {
+  const foldable = calls.length > 1
+  if (!foldable || expanded) return { visible: [...calls], foldable }
+  const current = calls.filter(isToolCallRunning).at(-1) ?? calls.at(-1)
+  return { visible: current ? [current] : [], foldable }
+}
+
 /**
  * What a running tool call is looking for, read from its `query` argument. The arguments stream in while the model
  * writes them, so this grows as the call is built; tools without a `query` show nothing extra.

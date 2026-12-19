@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toolCallQuery } from './ToolCallPart'
+import { foldToolCalls, toolCallQuery } from './ToolCallPart'
 
 describe('toolCallQuery', () => {
   it('reads the query a search tool is running with, partial or complete', () => {
@@ -14,5 +14,35 @@ describe('toolCallQuery', () => {
     expect(toolCallQuery({ query: 3 })).toBeNull()
     expect(toolCallQuery(['query'])).toBeNull()
     expect(toolCallQuery('{"query":"religión"}')).toBeNull()
+  })
+})
+
+describe('foldToolCalls', () => {
+  const done = (id: string) => ({ id, result: '[]' })
+  const running = (id: string) => ({ id })
+  const failed = (id: string) => ({ id, isError: true })
+  const ids = (calls: readonly { id: string }[]) => calls.map(c => c.id)
+
+  it('shows a single call as it is, with nothing to unfold', () => {
+    expect(foldToolCalls([running('a')], false)).toEqual({ visible: [running('a')], foldable: false })
+    expect(foldToolCalls([], false)).toEqual({ visible: [], foldable: false })
+  })
+
+  it('shows only the call running now while folded', () => {
+    const folded = foldToolCalls([done('a'), failed('b'), running('c')], false)
+    expect(ids(folded.visible)).toEqual(['c'])
+    expect(folded.foldable).toBe(true)
+    expect(ids(foldToolCalls([done('a'), running('b'), done('c')], false).visible)).toEqual(['b'])
+    expect(ids(foldToolCalls([running('a'), running('b'), done('c')], false).visible)).toEqual(['b'])
+  })
+
+  it('shows the last call once all have finished', () => {
+    expect(ids(foldToolCalls([done('a'), done('b'), failed('c')], false).visible)).toEqual(['c'])
+  })
+
+  it('shows every call in order when expanded', () => {
+    const expanded = foldToolCalls([done('a'), running('b'), done('c')], true)
+    expect(ids(expanded.visible)).toEqual(['a', 'b', 'c'])
+    expect(expanded.foldable).toBe(true)
   })
 })
