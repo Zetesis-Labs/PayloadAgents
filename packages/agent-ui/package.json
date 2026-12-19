@@ -62,6 +62,8 @@
     "@assistant-ui/core": "^0.3.43",
     "@assistant-ui/react": "^0.15.43",
     "@assistant-ui/react-ag-ui": "^0.1.17",
+    "@assistant-ui/store": "^0.3.26",
+    "@assistant-ui/tap": "^0.9.29",
     "@tailwindcss/typography": "^0.5.19",
     "@toon-format/toon": "^2.1.0",
     "clsx": "^2.0.0",
@@ -69,7 +71,8 @@
     "lucide-react": "^0.563.0",
     "react-markdown": "^10.1.0",
     "swr": "^2.4.1",
-    "tailwind-merge": "^2.0.0"
+    "tailwind-merge": "^2.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.0.0",
