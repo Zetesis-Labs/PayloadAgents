@@ -9,8 +9,8 @@ import {
   useAuiState
 } from '@assistant-ui/react'
 import { motion } from 'framer-motion'
-import { ArrowRight, ArrowUpIcon, Sparkles, SquareIcon } from 'lucide-react'
-import { type FC, useMemo } from 'react'
+import { ArrowRight, ArrowUpIcon, ChevronDown, ChevronRight, Sparkles, SquareIcon } from 'lucide-react'
+import { type FC, useId, useMemo, useState } from 'react'
 import { useAgentChat } from '../runtime/AgentChatProvider'
 import { InlineThinking } from './InlineThinking'
 import { LimitAlert } from './LimitAlert'
@@ -18,7 +18,7 @@ import { MarkdownText } from './MarkdownText'
 import { MessageBubble } from './MessageBubble'
 import { Sources } from './Sources'
 import { TokenUsageBar } from './TokenUsageBar'
-import { buildToolCallPart, collectSources } from './ToolCallPart'
+import { buildToolCallPart, collectSources, foldToolCalls, isToolCallRunning } from './ToolCallPart'
 
 export interface AgentThreadProps {
   welcomeTitle?: string
@@ -173,6 +173,8 @@ const NOOP_ASYNC = async () => {}
 const AssistantMessage: FC = () => {
   const { generateHref, LinkComponent, agentName } = useAgentChat()
   const ToolCallPart = useMemo(() => buildToolCallPart(), [])
+  const [toolsExpanded, setToolsExpanded] = useState(false)
+  const toolListId = useId()
 
   // Read content + status manually so we can render text first and
   // tool-calls below — `MessagePrimitive.Parts` would render in the
@@ -182,11 +184,11 @@ const AssistantMessage: FC = () => {
   const isRunning = useAuiState(s => s.message.status?.type === 'running')
 
   const textParts: { idx: number; text: string }[] = []
-  const toolParts: { idx: number; part: ToolCallMessagePart }[] = []
+  const toolParts: ToolCallMessagePart[] = []
   content.forEach((part, idx) => {
     // The run's opening message is empty: it only carries the tool calls.
     if (part.type === 'text' && part.text.trim() !== '') textParts.push({ idx, text: part.text })
-    else if (part.type === 'tool-call') toolParts.push({ idx, part })
+    else if (part.type === 'tool-call') toolParts.push(part)
   })
 
   const hasText = textParts.length > 0
@@ -197,10 +199,10 @@ const AssistantMessage: FC = () => {
   // Aggregate every tool-call's sources into a single deduped block so
   // the user sees one "Fuentes" list per assistant message, not one
   // per tool call. Matches the pre-migration UX.
-  const aggregatedSources = collectSources(
-    undefined,
-    toolParts.map(t => t.part)
-  )
+  const aggregatedSources = collectSources(undefined, toolParts)
+
+  // Several calls fold into one row so they do not push the answer down.
+  const tools = foldToolCalls(toolParts, toolsExpanded)
 
   return (
     <MessagePrimitive.Root className="flex justify-start py-4 w-full">
@@ -211,26 +213,39 @@ const AssistantMessage: FC = () => {
 
         {isRunning && !hasText && <InlineThinking agentName={agentName ?? 'El asistente'} />}
 
-        {toolParts.map(({ idx, part }) => (
-          <ToolCallPart
-            key={`tool-${part.toolCallId ?? idx}`}
-            type="tool-call"
-            toolCallId={part.toolCallId}
-            toolName={part.toolName}
-            args={part.args}
-            argsText={part.argsText}
-            result={part.result}
-            isError={part.isError}
-            artifact={part.artifact}
-            interrupt={part.interrupt}
-            status={
-              part.result === undefined && !part.isError ? { type: 'running' as const } : { type: 'complete' as const }
-            }
-            addResult={NOOP}
-            resume={NOOP}
-            respondToApproval={NOOP_ASYNC}
-          />
-        ))}
+        {tools.foldable && (
+          <button
+            type="button"
+            aria-expanded={toolsExpanded}
+            aria-controls={toolListId}
+            onClick={() => setToolsExpanded(v => !v)}
+            className="mt-3 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            {toolsExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+            Ver las {toolParts.length} consultas
+          </button>
+        )}
+
+        <div id={toolListId}>
+          {tools.visible.map(part => (
+            <ToolCallPart
+              key={`tool-${part.toolCallId}`}
+              type="tool-call"
+              toolCallId={part.toolCallId}
+              toolName={part.toolName}
+              args={part.args}
+              argsText={part.argsText}
+              result={part.result}
+              isError={part.isError}
+              artifact={part.artifact}
+              interrupt={part.interrupt}
+              status={isToolCallRunning(part) ? { type: 'running' as const } : { type: 'complete' as const }}
+              addResult={NOOP}
+              resume={NOOP}
+              respondToApproval={NOOP_ASYNC}
+            />
+          ))}
+        </div>
 
         {aggregatedSources.length > 0 && (
           <Sources sources={aggregatedSources} generateHref={generateHref} LinkComponent={LinkComponent} />
