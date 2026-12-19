@@ -137,7 +137,25 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
       )
     }
     // Preserve request order — some gateways return out-of-order by `index`.
-    return [...data].sort((a, b) => a.index - b.index).map(item => item.embedding)
+    // Every local position 0..N-1 must be claimed exactly once, otherwise a
+    // matching count could still pair vectors with the wrong texts.
+    const ordered: number[][] = new Array<number[]>(texts.length)
+    const seen = new Set<number>()
+    for (const item of data as unknown[]) {
+      const index = (item as { index?: unknown } | null | undefined)?.index
+      if (
+        typeof index !== 'number' ||
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= texts.length ||
+        seen.has(index)
+      ) {
+        throw new Error(INVALID_INDICES_MESSAGE)
+      }
+      seen.add(index)
+      ordered[index] = (item as { embedding: number[] }).embedding
+    }
+    return ordered
   }
 
   /**
@@ -170,6 +188,9 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
     }
   }
 }
+
+/** Fixed diagnostic: never includes input text, response bodies, credentials or provider values. */
+const INVALID_INDICES_MESSAGE = 'Embedding request failed (invalid embedding indices)'
 
 /** `AbortSignal.timeout` rejects with a `TimeoutError`; some fetch implementations report an `AbortError`. */
 function isTimeout(err: unknown): boolean {
