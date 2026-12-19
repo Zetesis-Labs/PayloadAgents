@@ -225,7 +225,7 @@ export function FloatingChatWrapper({
             <div className="flex-1 overflow-hidden">
               {agent ? (
                 <AgentChatProvider
-                  key={`${agent.slug}:${loadedThread?.id ?? `new-${threadKey}`}`}
+                  key={`${agent.slug}:${threadKey}`}
                   endpoint={chatEndpoint}
                   agentSlug={agent.slug}
                   agentName={agent.name}
