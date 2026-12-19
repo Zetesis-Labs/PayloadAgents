@@ -40,12 +40,11 @@ export const AgentThread: FC<AgentThreadProps> = ({ welcomeTitle, welcomeSubtitl
             <ThreadWelcome title={welcomeTitle} subtitle={welcomeSubtitle} suggestedQuestions={suggestedQuestions} />
           )}
         </ThreadPrimitive.Empty>
-        <ThreadPrimitive.Messages
-          components={{
-            UserMessage,
-            AssistantMessage
-          }}
-        />
+        <ThreadPrimitive.Messages>
+          {({ message }) =>
+            message.role === 'user' ? <UserMessage /> : message.role === 'assistant' ? <AssistantMessage /> : null
+          }
+        </ThreadPrimitive.Messages>
       </ThreadPrimitive.Viewport>
       <div className="sticky bottom-0 border-t border-border bg-gradient-to-t from-background via-background to-background/80 backdrop-blur-sm">
         <TokenUsageBar />
