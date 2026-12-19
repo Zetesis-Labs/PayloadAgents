@@ -3,6 +3,7 @@ import { type AssistantClient, type ThreadMessageLike, useAui } from '@assistant
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { answerTokens } from '../lib/run-usage'
 import { AgentChatProvider, type AgentChatProviderProps } from './AgentChatProvider'
 
 const THREAD = 'escohotado-rag-model:2:c3c98567-bdd2-4b83-a777-99e4af3dfb54'
@@ -36,7 +37,11 @@ function productionRun(runId: string) {
     { type: 'TEXT_MESSAGE_CONTENT', messageId: `m-${runId}`, delta: 'Escohotado fue ' },
     { type: 'TEXT_MESSAGE_CONTENT', messageId: `m-${runId}`, delta: 'un **filósofo**.' },
     { type: 'TEXT_MESSAGE_END', messageId: `m-${runId}` },
-    { type: 'CUSTOM', name: 'agno_run_completed', value: { run_id: runId } },
+    {
+      type: 'CUSTOM',
+      name: 'agno_run_completed',
+      value: { run_id: runId, thread_id: THREAD, metrics: { input_tokens: 2000, output_tokens: 340 } }
+    },
     { type: 'CUSTOM', name: 'usage', value: { daily_limit: 100, daily_used: 1, daily_remaining: 99 } },
     { type: 'RUN_FINISHED', threadId: THREAD, runId }
   ]
@@ -145,6 +150,7 @@ describe('AgentChatProvider', () => {
       expect(toolCalls).toHaveLength(1)
       expect(toolCalls[0]).toMatchObject({ toolName: 'search_collections', args: { query: 'religión' } })
       expect(text).toBe('Escohotado fue un **filósofo**.')
+      expect(answerTokens(answer.content)).toBe(2340)
     }
   })
 
