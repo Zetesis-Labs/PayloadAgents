@@ -56,6 +56,9 @@ export interface OpenAICompatibleEmbeddingConfig {
   fetchImpl?: typeof fetch
 }
 
+/** How long one embeddings request may take before it is abandoned. */
+const REQUEST_TIMEOUT_MS = 30_000
+
 interface OpenAIEmbeddingResponse {
   data: Array<{ embedding: number[]; index: number }>
 }
@@ -110,38 +113,71 @@ export class OpenAICompatibleEmbeddingProvider implements EmbeddingProvider {
   }
 
   private async embedBatch(texts: string[]): Promise<number[][]> {
-    const response = await this.fetchImpl(`${this.baseUrl}/embeddings`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`
-      },
-      // Request the configured dimensionality only when the target model honours
-      // it (text-embedding-3-*); other backends reject the param. See sendDimensions.
-      body: JSON.stringify({
-        model: this.model,
-        input: texts,
-        ...(this.sendDimensions ? { dimensions: this.dimensions } : {})
-      }),
-      // Bound the request: a hung gateway must not block CMS saves or boot.
-      signal: AbortSignal.timeout(30_000)
-    })
+    const response = await this.request(texts)
 
     if (!response.ok) {
       const detail = await response.text().catch(() => '')
       throw new Error(`Embedding request failed (${response.status} ${response.statusText}): ${detail}`)
     }
 
-    const json = (await response.json()) as OpenAIEmbeddingResponse
+    let json: OpenAIEmbeddingResponse | null
+    try {
+      json = (await response.json()) as OpenAIEmbeddingResponse | null
+    } catch (err) {
+      if (isTimeout(err)) throw timeoutFailure(err)
+      throw new Error('Embedding request failed (invalid JSON response)', { cause: err })
+    }
     // Fail loudly on a misaligned batch: callers pair vectors to inputs by
     // position, so a short/over-long response would mispair text↔vector (or push
     // an `undefined` vector downstream). Require one embedding per input.
-    if (!Array.isArray(json.data) || json.data.length !== texts.length) {
-      throw new Error(`Embedding response count mismatch: requested ${texts.length}, got ${json.data?.length ?? 0}`)
+    const data = json?.data
+    if (!Array.isArray(data) || data.length !== texts.length) {
+      throw new Error(
+        `Embedding response count mismatch: requested ${texts.length}, got ${Array.isArray(data) ? data.length : 0}`
+      )
     }
     // Preserve request order — some gateways return out-of-order by `index`.
-    return [...json.data].sort((a, b) => a.index - b.index).map(item => item.embedding)
+    return [...data].sort((a, b) => a.index - b.index).map(item => item.embedding)
   }
+
+  /**
+   * POST one batch. A provider that cannot be reached or does not answer in time
+   * rejects with the same `Embedding request failed (…)` prefix as an HTTP error,
+   * so callers can tell a provider failure from a database one.
+   */
+  private async request(texts: string[]): Promise<Response> {
+    try {
+      return await this.fetchImpl(`${this.baseUrl}/embeddings`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.apiKey}`
+        },
+        // Request the configured dimensionality only when the target model honours
+        // it (text-embedding-3-*); other backends reject the param. See sendDimensions.
+        body: JSON.stringify({
+          model: this.model,
+          input: texts,
+          ...(this.sendDimensions ? { dimensions: this.dimensions } : {})
+        }),
+        // Bound the request: a hung gateway must not block CMS saves or boot.
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      })
+    } catch (err) {
+      if (isTimeout(err)) throw timeoutFailure(err)
+      const reason = err instanceof Error ? err.message : String(err)
+      throw new Error(`Embedding request failed (network): ${reason}`, { cause: err })
+    }
+  }
+}
+
+/** `AbortSignal.timeout` rejects with a `TimeoutError`; some fetch implementations report an `AbortError`. */
+function isTimeout(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
+}
+
+function timeoutFailure(err: unknown): Error {
+  return new Error(`Embedding request failed (timeout after ${REQUEST_TIMEOUT_MS} ms)`, { cause: err })
 }
 
 function positiveInteger(name: string, value: number): number {

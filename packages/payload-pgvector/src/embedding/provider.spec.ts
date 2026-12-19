@@ -82,6 +82,49 @@ describe('OpenAICompatibleEmbeddingProvider', () => {
     await expect(provider.embed(['a', 'b'])).rejects.toThrow(/count mismatch/)
   })
 
+  describe('provider failures', () => {
+    it('reports an unreachable provider as a failed embedding request and keeps the cause', async () => {
+      const cause = new TypeError('fetch failed')
+      const fetchImpl = vi.fn(async () => {
+        throw cause
+      })
+      const provider = new OpenAICompatibleEmbeddingProvider({ ...base, fetchImpl })
+
+      const error = await provider.embed(['a']).catch((err: unknown) => err)
+      expect(error).toBeInstanceOf(Error)
+      expect((error as Error).message).toBe('Embedding request failed (network): fetch failed')
+      expect((error as Error).cause).toBe(cause)
+    })
+
+    it('reports a request that times out as a failed embedding request', async () => {
+      const cause = new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+      const fetchImpl = vi.fn(async () => {
+        throw cause
+      })
+      const provider = new OpenAICompatibleEmbeddingProvider({ ...base, fetchImpl })
+
+      const error = await provider.embed(['a']).catch((err: unknown) => err)
+      expect((error as Error).message).toBe('Embedding request failed (timeout after 30000 ms)')
+      expect((error as Error).cause).toBe(cause)
+    })
+
+    it('reports a response that is not JSON as a failed embedding request', async () => {
+      const fetchImpl = vi.fn(async () => new Response('<html>Bad gateway</html>', { status: 200 }))
+      const provider = new OpenAICompatibleEmbeddingProvider({ ...base, fetchImpl })
+
+      const error = await provider.embed(['a']).catch((err: unknown) => err)
+      expect((error as Error).message).toBe('Embedding request failed (invalid JSON response)')
+      expect((error as Error).cause).toBeInstanceOf(SyntaxError)
+    })
+
+    it('treats a JSON body without an object as a count mismatch', async () => {
+      const fetchImpl = vi.fn(async () => new Response('null', { status: 200 }))
+      const provider = new OpenAICompatibleEmbeddingProvider({ ...base, fetchImpl })
+
+      await expect(provider.embed(['a'])).rejects.toThrow('Embedding response count mismatch: requested 1, got 0')
+    })
+  })
+
   describe('batching', () => {
     function echoFetch() {
       return vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
