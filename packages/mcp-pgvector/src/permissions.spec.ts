@@ -221,6 +221,9 @@ describe('permissions and safe diagnostics (no database)', () => {
   it('logs an embedding provider failure for search without exposing the message', async () => {
     for (const message of [
       `Embedding request failed (401): ${SENTINEL}`,
+      `Embedding request failed (network): ${SENTINEL}`,
+      'Embedding request failed (timeout after 30000 ms)',
+      'Embedding request failed (invalid JSON response)',
       `Embedding response count mismatch: ${SENTINEL}`
     ]) {
       errorSpy.mockClear()

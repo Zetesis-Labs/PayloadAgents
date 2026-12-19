@@ -120,7 +120,7 @@ Successful reads (including legitimately empty results) log nothing.
 | --- | --- |
 | `missing_column` | A selected collection lacks a required column (e.g. `folder_slugs`). Fix the table schema. |
 | `query_failed` | Database or other backend failure. Check PostgreSQL availability and logs. |
-| `embedding_failed` | Embedding provider request failed or returned a mismatched count (search only). Check the gateway. |
+| `embedding_failed` | The embedding provider could not be reached, timed out, answered with an HTTP error or invalid JSON, or returned a mismatched count (search only). Check the gateway. |
 | `non_error_throw` | Something that is not an `Error` was thrown. |
 | `empty_restriction` | A restriction header was sent but empty. Fix the proxy that injects it. |
 | `scope_required` | `MCP_PGVECTOR_REQUIRE_SCOPE=true` and the request had no scope. |
