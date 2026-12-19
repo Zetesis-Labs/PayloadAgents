@@ -27,8 +27,10 @@ export interface UseChatThreadResult {
   /** Thread actualmente cargado (por autoload o selección del historial). */
   loadedThread: LoadedThread | null
   /**
-   * Clave que cambia con cada nuevo chat manual; sirve para forzar el
-   * remount del provider AG-UI.
+   * Clave que cambia con cada acción explícita (nuevo chat o elegir una
+   * conversación del historial) y fuerza el remount del provider AG-UI. El
+   * autoload no la cambia: el provider adopta la conversación sin remontar,
+   * así que lo que el usuario esté escribiendo no se pierde.
    */
   threadKey: number
   /** Carga la conversación indicada y la coloca como thread activo. */
@@ -77,6 +79,7 @@ export function useChatThread({
         const detail = await dataSource.getSession(conversationId)
         const messages = (detail.messages || []).map(toThreadMessageLike)
         setLoadedThread({ id: conversationId, messages })
+        setThreadKey(prev => prev + 1)
         onThreadChanged?.()
       } catch (err) {
         console.error('[useChatThread] loadConversation failed:', err)

@@ -3,10 +3,20 @@
 import type { ThreadHistoryAdapter } from '@assistant-ui/core'
 import { AssistantRuntimeProvider, ExportedMessageRepository, type ThreadMessageLike } from '@assistant-ui/react'
 import { useAgUiRuntime } from '@assistant-ui/react-ag-ui'
-import { createContext, type FC, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import {
+  createContext,
+  type FC,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import { alertForRunError, RUN_FAILED_MESSAGE } from '../lib/refusal'
 import type { LimitAction, LinkComponent, UsageSnapshot } from '../lib/types'
-import { type AGUIMessage, PortalAgent } from './portal-agent'
+import { PortalAgent } from './portal-agent'
 
 /**
  * AgentChatProvider — wires an AG-UI compliant endpoint into an
@@ -60,30 +70,16 @@ export interface AgentChatProviderProps {
   agentName?: string
   generateHref?: GenerateHref
   LinkComponent?: LinkComponent
+  /**
+   * The conversation to continue. It may arrive after mount (the wrapper's autoload does that): while nothing has
+   * been sent yet, the provider adopts it without remounting, so a draft in the composer stays where it is.
+   */
   initialThreadId?: string
+  /** The messages of `initialThreadId`, loaded into the thread through the history adapter. */
   initialMessages?: ThreadMessageLike[]
   /** Extra headers forwarded with every request (e.g. embed JWT). */
   headers?: Record<string, string>
   children: ReactNode
-}
-
-function toAGUIMessages(messages: ThreadMessageLike[] | undefined): AGUIMessage[] | undefined {
-  if (!messages?.length) return undefined
-  let i = 0
-  return messages.map(m => {
-    const text = Array.isArray(m.content)
-      ? m.content
-          .map(c => (typeof c === 'object' && c && 'text' in c ? String((c as { text: unknown }).text ?? '') : ''))
-          .join('')
-      : typeof m.content === 'string'
-        ? m.content
-        : ''
-    return {
-      id: m.id ?? `loaded-${++i}`,
-      role: (m.role === 'user' ? 'user' : 'assistant') as AGUIMessage['role'],
-      content: text
-    }
-  })
 }
 
 export const AgentChatProvider: FC<AgentChatProviderProps> = ({
@@ -135,16 +131,12 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
   )
   const [runCount, setRunCount] = useState(0)
 
+  // The runtime sends the thread's own messages on every run, so the agent only needs the thread id. A thread id
+  // that arrives later is adopted below instead of building a new agent.
+  const threadIdAtMount = useRef(initialThreadId)
   const agent = useMemo(
-    () =>
-      new PortalAgent({
-        url: endpoint,
-        headers,
-        agentSlug,
-        threadId: initialThreadId,
-        initialMessages: toAGUIMessages(initialMessages)
-      }),
-    [endpoint, headers, agentSlug, initialThreadId, initialMessages]
+    () => new PortalAgent({ url: endpoint, headers, agentSlug, threadId: threadIdAtMount.current }),
+    [endpoint, headers, agentSlug]
   )
 
   // Eager-load the daily budget snapshot.
@@ -194,10 +186,8 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
   }, [agent, setLimitError, refreshUsage])
 
   // Hydrate the runtime with the loaded thread's messages via the
-  // official history adapter; the runtime calls `load()` once on mount
-  // and seeds its message store with whatever we return. Without this
-  // adapter, `initialMessages` passed to HttpAgent at construction
-  // never reach the assistant-ui store.
+  // official history adapter. The runtime loads it on mount, or when it
+  // first appears on a later render while the thread is still empty.
   const historyAdapter = useMemo<ThreadHistoryAdapter | undefined>(() => {
     if (!initialMessages?.length) return undefined
     const repo = ExportedMessageRepository.fromArray(initialMessages)
@@ -218,6 +208,16 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
     onError: showRunError,
     adapters: historyAdapter ? { history: historyAdapter } : undefined
   })
+
+  // A conversation that loads after mount continues on the server only if
+  // nothing has been sent yet: the runtime skips a late history for a
+  // thread that already has messages, and the thread id follows it.
+  useEffect(() => {
+    if (!initialThreadId || agent.threadId === initialThreadId) return
+    if (runtime.thread.getState().messages.length > 0) return
+    agent.threadId = initialThreadId
+    setThreadId(initialThreadId)
+  }, [agent, runtime, initialThreadId])
 
   const contextValue = useMemo<AgentChatContextValue>(
     () => ({
