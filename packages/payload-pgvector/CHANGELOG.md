@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.6](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-pgvector-v0.1.5...payload-pgvector-v0.1.6) (2026-12-19)
+
+
+### Features
+
+* **payload-pgvector:** count fragments and distinct works by topic ([cfaf83a](https://github.com/Zetesis-Labs/PayloadAgents/commit/cfaf83ac7598535988ddace00798ba83b3932914))
+
+
+### Bug Fixes
+
+* **payload-pgvector:** report unreachable, slow and non-JSON embedding providers as embedding failures ([a343526](https://github.com/Zetesis-Labs/PayloadAgents/commit/a343526806a3a604737693d5cd223042b9d94871))
+
 ## [0.1.5](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-pgvector-v0.1.4...payload-pgvector-v0.1.5) (2026-12-09)
 
 
