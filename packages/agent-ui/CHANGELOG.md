@@ -1,5 +1,24 @@
 # @zetesis/agent-ui
 
+## [0.1.8](https://github.com/Zetesis-Labs/PayloadAgents/compare/agent-ui-v0.1.7...agent-ui-v0.1.8) (2026-12-19)
+
+
+### Features
+
+* **agent-ui:** one status line for the answer in progress ([6b86e42](https://github.com/Zetesis-Labs/PayloadAgents/commit/6b86e42404c85f7e7510e67bcc643099752cd2b7))
+* **agent-ui:** recall earlier questions and keep a refused message ([2d9acc3](https://github.com/Zetesis-Labs/PayloadAgents/commit/2d9acc3b8b6f49afba366a1aba683d4781b31577))
+* **agent-ui:** show only the current tool call and fold the rest ([372a42b](https://github.com/Zetesis-Labs/PayloadAgents/commit/372a42bc48e02837fe97aae40f05c0bf47a8d335))
+* **agent-ui:** show what a running tool call is searching for ([01d9694](https://github.com/Zetesis-Labs/PayloadAgents/commit/01d96945cf065529b3a1cb090dc9e13cc831fd3c))
+* **agent-ui:** show what each answer cost under it ([c6a0037](https://github.com/Zetesis-Labs/PayloadAgents/commit/c6a00374805091b4080e57e98ad0ff84621dc9f8))
+
+
+### Bug Fixes
+
+* **agent-ui:** declare the libraries react-ag-ui expects its host to provide ([656d06d](https://github.com/Zetesis-Labs/PayloadAgents/commit/656d06d9ec896cd243350b10e0bd429e89bedb7d))
+* **agent-ui:** load the recent conversation without remounting the chat ([f43249f](https://github.com/Zetesis-Labs/PayloadAgents/commit/f43249f73b3b46d21ebfb33dc650a6f87b181e24))
+* **agent-ui:** show one bubble per answer again ([fa41bc1](https://github.com/Zetesis-Labs/PayloadAgents/commit/fa41bc16ed40406413848310ac5b75e4be92388a))
+* **agent-ui:** update assistant-ui to 0.15 so the composer recovers from a lost compositionend ([7de5687](https://github.com/Zetesis-Labs/PayloadAgents/commit/7de568751a3629221eb996db11e4b585ad8e68f3))
+
 ## [0.1.7](https://github.com/Zetesis-Labs/PayloadAgents/compare/agent-ui-v0.1.6...agent-ui-v0.1.7) (2026-12-06)
 
 
