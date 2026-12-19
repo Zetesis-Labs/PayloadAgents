@@ -1,12 +1,12 @@
 'use client'
 
-import { HttpAgent } from '@ag-ui/client'
 import type { ThreadHistoryAdapter } from '@assistant-ui/core'
 import { AssistantRuntimeProvider, ExportedMessageRepository, type ThreadMessageLike } from '@assistant-ui/react'
 import { useAgUiRuntime } from '@assistant-ui/react-ag-ui'
 import { createContext, type FC, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { alertForRunError, RUN_FAILED_MESSAGE } from '../lib/refusal'
 import type { LimitAction, LinkComponent, UsageSnapshot } from '../lib/types'
+import { type AGUIMessage, PortalAgent } from './portal-agent'
 
 /**
  * AgentChatProvider — wires an AG-UI compliant endpoint into an
@@ -67,13 +67,6 @@ export interface AgentChatProviderProps {
   children: ReactNode
 }
 
-/** Minimal message shape the HttpAgent accepts at construction time. */
-interface AGUIMessage {
-  id: string
-  role: 'user' | 'assistant' | 'system' | 'tool'
-  content: string
-}
-
 function toAGUIMessages(messages: ThreadMessageLike[] | undefined): AGUIMessage[] | undefined {
   if (!messages?.length) return undefined
   let i = 0
@@ -91,43 +84,6 @@ function toAGUIMessages(messages: ThreadMessageLike[] | undefined): AGUIMessage[
       content: text
     }
   })
-}
-
-/**
- * `HttpAgent` subclass that injects portal-specific fields into every
- * `RunAgentInput` without breaking the AG-UI wire format.
- */
-class PortalAgent extends HttpAgent {
-  readonly _portalAgentSlug: string
-
-  constructor(config: {
-    url: string
-    headers?: Record<string, string>
-    agentSlug: string
-    threadId?: string
-    initialMessages?: AGUIMessage[]
-  }) {
-    super({
-      url: config.url,
-      headers: config.headers,
-      threadId: config.threadId,
-      initialMessages: config.initialMessages as never
-    })
-    this._portalAgentSlug = config.agentSlug
-  }
-
-  protected override prepareRunAgentInput(
-    parameters?: Parameters<HttpAgent['runAgent']>[0]
-  ): ReturnType<HttpAgent['prepareRunAgentInput']> {
-    const input = (
-      HttpAgent.prototype as unknown as { prepareRunAgentInput: HttpAgent['prepareRunAgentInput'] }
-    ).prepareRunAgentInput.call(this, parameters)
-    const existing = (input as { forwardedProps?: Record<string, unknown> }).forwardedProps ?? {}
-    return {
-      ...input,
-      forwardedProps: { ...existing, agentSlug: this._portalAgentSlug }
-    }
-  }
 }
 
 export const AgentChatProvider: FC<AgentChatProviderProps> = ({
