@@ -11,6 +11,7 @@ import {
 import { motion } from 'framer-motion'
 import { ArrowRight, ArrowUpIcon, ChevronDown, ChevronRight, Sparkles, SquareIcon } from 'lucide-react'
 import { type FC, useId, useMemo, useState } from 'react'
+import { answerTokens } from '../lib/run-usage'
 import { useAgentChat } from '../runtime/AgentChatProvider'
 import { InlineThinking } from './InlineThinking'
 import { LimitAlert } from './LimitAlert'
@@ -194,6 +195,7 @@ const AssistantMessage: FC = () => {
 
   const hasText = textParts.length > 0
   const status = runStatusLabel({ isRunning, hasText, toolCalls: toolParts })
+  const tokens = isRunning ? null : answerTokens(content)
 
   // A run that was refused or failed leaves an empty answer behind: the alert above the thread says why.
   if (!isRunning && !hasText && toolParts.length === 0) return null
@@ -251,6 +253,10 @@ const AssistantMessage: FC = () => {
 
         {aggregatedSources.length > 0 && (
           <Sources sources={aggregatedSources} generateHref={generateHref} LinkComponent={LinkComponent} />
+        )}
+
+        {tokens !== null && (
+          <p className="mt-3 text-right text-[11px] text-muted-foreground/70">{tokens.toLocaleString()} tokens</p>
         )}
       </MessageBubble>
     </MessagePrimitive.Root>
