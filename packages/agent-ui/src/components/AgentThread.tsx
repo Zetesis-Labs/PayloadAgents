@@ -174,11 +174,12 @@ const AssistantMessage: FC = () => {
   const textParts: { idx: number; text: string }[] = []
   const toolParts: { idx: number; part: ToolCallMessagePart }[] = []
   content.forEach((part, idx) => {
-    if (part.type === 'text') textParts.push({ idx, text: part.text })
+    // The run's opening message is empty: it only carries the tool calls.
+    if (part.type === 'text' && part.text.trim() !== '') textParts.push({ idx, text: part.text })
     else if (part.type === 'tool-call') toolParts.push({ idx, part })
   })
 
-  const hasText = textParts.some(p => p.text.trim() !== '')
+  const hasText = textParts.length > 0
 
   // A run that was refused or failed leaves an empty answer behind: the alert above the thread says why.
   if (!isRunning && !hasText && toolParts.length === 0) return null
