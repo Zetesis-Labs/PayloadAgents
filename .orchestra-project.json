@@ -2,46 +2,37 @@
   "image": "sha256:f076cdfb49d0a5e1e83346e67b6d23712d47a311bdbcc878c44181d33aa1d322",
   "inputs": [
     "biome.json",
-    "packages/payload-agents-metrics/package.json",
-    "packages/payload-agents-metrics/vitest.config.ts",
-    "packages/payload-agents-metrics/src/lib/cost-calculator.spec.ts",
-    "packages/payload-agents-metrics/src/lib/cost-calculator.own-keys.spec.ts"
+    "packages/payload-pgvector/package.json",
+    "packages/payload-pgvector/src/embedding/provider.spec.ts"
   ],
   "format": [
     "biome",
     "check",
     "--write",
-    "packages/payload-agents-metrics/src"
+    "packages/payload-pgvector/src/embedding"
   ],
   "test": [
     "vitest",
     "run",
     "--root",
-    "packages/payload-agents-metrics",
+    "packages/payload-pgvector",
     "--configLoader",
     "runner",
     "--reporter=json",
-    "--outputFile=/workspace/vitest.json"
+    "--outputFile=/workspace/vitest.json",
+    "src/embedding"
   ],
   "report": "vitest.json",
   "required": [
-    "calculateLlmCost charges input and output independently (no cross-contamination)",
-    "calculateLlmCost computes cost for a known model using default pricing",
-    "calculateLlmCost extraPricing can introduce unknown models",
-    "calculateLlmCost extraPricing overrides DEFAULT_PRICING for the same key",
-    "calculateLlmCost inherited Object property names keeps known, prefixed and overridden model costs",
-    "calculateLlmCost inherited Object property names returns 0 and warns once for constructor",
-    "calculateLlmCost inherited Object property names returns 0 and warns once for openai/toString",
-    "calculateLlmCost inherited Object property names treats inherited names as unknown when extraPricing is supplied",
-    "calculateLlmCost returns zero and warns when pricing is missing",
-    "calculateLlmCost returns zero for zero tokens even with a known model",
-    "calculateLlmCost strips a provider/ prefix to find default pricing",
-    "normalizeProvider accepts provider-prefixed forms like \"anthropic/claude-sonnet-4-6\"",
-    "normalizeProvider is case-insensitive",
-    "normalizeProvider maps anthropic to anthropic",
-    "normalizeProvider maps gemini to google (Agno aliases the Google provider as gemini)",
-    "normalizeProvider maps google to google",
-    "normalizeProvider maps openai to openai",
-    "normalizeProvider returns null for unknown providers"
+    "OpenAICompatibleEmbeddingProvider batching caps each request by the characters it carries",
+    "OpenAICompatibleEmbeddingProvider batching keeps a whole chunked book under the per-request limits by default",
+    "OpenAICompatibleEmbeddingProvider batching rejects limits below one",
+    "OpenAICompatibleEmbeddingProvider batching sends a text longer than maxBatchChars on its own instead of dropping it",
+    "OpenAICompatibleEmbeddingProvider batching splits the input into requests of at most maxBatchSize texts and keeps the order",
+    "OpenAICompatibleEmbeddingProvider omits dimensions by default (TEI/Ollama/ada-002 reject the param)",
+    "OpenAICompatibleEmbeddingProvider reorders vectors by the response index",
+    "OpenAICompatibleEmbeddingProvider returns [] without calling fetch for an empty batch",
+    "OpenAICompatibleEmbeddingProvider sends dimensions only when sendDimensions is enabled",
+    "OpenAICompatibleEmbeddingProvider throws on a misaligned batch (fewer embeddings than inputs)"
   ]
 }
