@@ -15,7 +15,6 @@ Open-source [Payload CMS](https://payloadcms.com) plugins for **semantic search,
 | [`payload-taxonomies`](packages/payload-taxonomies) | Hierarchical taxonomies with breadcrumb navigation and relationship field builders |
 | [`payload-lexical-blocks-builder`](packages/payload-lexical-blocks-builder) | Lexical editor blocks builder & server-side renderer |
 | [`payload-agents-core`](packages/payload-agents-core) | AI agents in Payload — agent collections, LiteLLM gateway admin, per-agent virtual keys (BYOK) |
-| [`payload-agents-metrics`](packages/payload-agents-metrics) | Agent run & cost metrics (real gateway cost or static estimate) |
 | [`payload-documents`](packages/payload-documents) | Documents collection with PDF parsing (LlamaParse) via the queue worker |
 | [`agent-ui`](packages/agent-ui) | Floating chat UI (AG-UI based) with streaming responses, session management, and agent selection |
 | [`mcp-typesense`](packages/mcp-typesense) | MCP server exposing the indexed content over the Model Context Protocol |

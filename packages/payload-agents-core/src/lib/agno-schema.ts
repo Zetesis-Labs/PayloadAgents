@@ -1,10 +1,9 @@
 /**
  * Shared Zod schemas for the Agno agent-runtime API surface.
  *
- * Single source of truth — both `payload-agents-core` (sse-translator,
- * session endpoints) and `payload-agents-metrics` (session detail
- * dashboard) parse Agno responses through these schemas instead of
- * hand-rolling local interfaces and `as` casts.
+ * Single source of truth — `payload-agents-core` (sse-translator,
+ * session endpoints) parses Agno responses through these schemas instead
+ * of hand-rolling local interfaces and `as` casts.
  *
  * The full Agno OpenAPI lives at `services/agent-runtime/.../openapi.json`
  * — when Agno's API surface changes meaningfully, regenerate or extend

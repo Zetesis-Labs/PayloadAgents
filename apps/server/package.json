@@ -20,7 +20,6 @@
     "@payloadcms/ui": "^3.92.0",
     "@zetesis/agent-ui": "workspace:*",
     "@zetesis/payload-agents-core": "workspace:*",
-    "@zetesis/payload-agents-metrics": "workspace:*",
     "@zetesis/payload-documents": "workspace:*",
     "@zetesis/payload-indexer": "workspace:*",
     "@zetesis/payload-lexical-blocks-builder": "workspace:*",

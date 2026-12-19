@@ -28,9 +28,8 @@ litellm_settings:
   drop_params: true
   #
   # Inyecta el coste real (calculado por LiteLLM) en el `usage` del chunk de
-  # streaming. Agno lo lee como `usage.cost` → RunMetrics.cost → el evento
-  # `agno_run_completed` → payload-agents-metrics lo persiste como costUsd real
-  # (costSource: gateway) en vez de estimarlo con su tabla de precios estática.
+  # streaming. Agno lo lee como `usage.cost` → RunMetrics.cost, que llega en el
+  # evento `agno_run_completed` y al hook opcional `onRunCompleted`.
   include_cost_in_streaming_usage: true
 
 general_settings:

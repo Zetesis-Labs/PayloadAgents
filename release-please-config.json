@@ -32,12 +32,6 @@
       "changelog-path": "CHANGELOG.md",
       "release-type": "node"
     },
-    "packages/payload-agents-metrics": {
-      "package-name": "@zetesis/payload-agents-metrics",
-      "component": "payload-agents-metrics",
-      "changelog-path": "CHANGELOG.md",
-      "release-type": "node"
-    },
     "packages/payload-documents": {
       "package-name": "@zetesis/payload-documents",
       "component": "payload-documents",

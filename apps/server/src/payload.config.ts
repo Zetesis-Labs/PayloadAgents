@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { agentPlugin } from '@zetesis/payload-agents-core'
-import { metricsPlugin } from '@zetesis/payload-agents-metrics'
 import { createDocumentsPlugin } from '@zetesis/payload-documents'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
@@ -31,9 +30,6 @@ export default buildConfig({
     user: Users.slug,
     importMap: {
       baseDir: path.resolve(dirname)
-    },
-    components: {
-      beforeDashboard: ['/views/LlmUsageView#default']
     }
   },
   localization: {
@@ -55,7 +51,6 @@ export default buildConfig({
     schemaOutputFile: path.resolve(dirname, 'generated-schema.graphql')
   },
   plugins: (() => {
-    const metrics = metricsPlugin({ multiTenant: false, basePath: '/metrics' })
     // Single active search backend, selected by the same env var apps/mcp reads,
     // so the write side (this indexer) and the read side (the MCP) never desync.
     const searchPlugin = process.env.SEARCH_BACKEND === 'pgvector' ? pgvectorPlugin : typesensePlugin
@@ -76,10 +71,8 @@ export default buildConfig({
         basePath: '/chat',
         mediaCollectionSlug: 'media',
         taxonomyCollectionSlug: 'taxonomy',
-        searchCollectionOptions: [{ label: 'Posts', value: 'posts_chunk' }],
-        onRunCompleted: metrics.onRunCompleted
+        searchCollectionOptions: [{ label: 'Posts', value: 'posts_chunk' }]
       }),
-      metrics,
       // Documents plugin: ships the `documents` upload collection + the
       // LlamaParse parse pipeline. Worker mode is opt-in via PAYLOAD_WORKER_URL
       // (mirrors the ZetesisPortal wiring). The standalone test app stores
