@@ -37,7 +37,6 @@ export const ToolCallCard: FC<ToolCallCardProps> = ({ toolName, args, result, st
   const [showOutput, setShowOutput] = useState(false)
 
   const isRunning = status?.type === 'running' || status?.type === 'requires-action'
-  const query = isRunning ? toolCallQuery(args) : null
   const argsText = formatArgs(args)
   const resultText = formatResult(result)
 
@@ -53,7 +52,6 @@ export const ToolCallCard: FC<ToolCallCardProps> = ({ toolName, args, result, st
         )}
         <Wrench className="h-3 w-3 text-muted-foreground" />
         <span className="font-mono font-semibold text-foreground">{toolName}</span>
-        {query && <span className="min-w-0 truncate text-muted-foreground">Buscando "{query}"…</span>}
       </div>
 
       <div className="flex gap-3 border-t border-border/40 px-3 py-1.5">
@@ -116,7 +114,7 @@ export function foldToolCalls<T extends { result?: unknown; isError?: boolean }>
 
 /**
  * What a running tool call is looking for, read from its `query` argument. The arguments stream in while the model
- * writes them, so this grows as the call is built; tools without a `query` show nothing extra.
+ * writes them, so this grows as the call is built; tools without a text `query` give `null`.
  */
 export function toolCallQuery(args: unknown): string | null {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return null

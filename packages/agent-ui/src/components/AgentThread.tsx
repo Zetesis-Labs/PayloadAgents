@@ -16,6 +16,7 @@ import { InlineThinking } from './InlineThinking'
 import { LimitAlert } from './LimitAlert'
 import { MarkdownText } from './MarkdownText'
 import { MessageBubble } from './MessageBubble'
+import { runStatusLabel } from './run-status'
 import { Sources } from './Sources'
 import { TokenUsageBar } from './TokenUsageBar'
 import { buildToolCallPart, collectSources, foldToolCalls, isToolCallRunning } from './ToolCallPart'
@@ -171,7 +172,7 @@ const NOOP = () => {}
 const NOOP_ASYNC = async () => {}
 
 const AssistantMessage: FC = () => {
-  const { generateHref, LinkComponent, agentName } = useAgentChat()
+  const { generateHref, LinkComponent } = useAgentChat()
   const ToolCallPart = useMemo(() => buildToolCallPart(), [])
   const [toolsExpanded, setToolsExpanded] = useState(false)
   const toolListId = useId()
@@ -192,6 +193,7 @@ const AssistantMessage: FC = () => {
   })
 
   const hasText = textParts.length > 0
+  const status = runStatusLabel({ isRunning, hasText, toolCalls: toolParts })
 
   // A run that was refused or failed leaves an empty answer behind: the alert above the thread says why.
   if (!isRunning && !hasText && toolParts.length === 0) return null
@@ -211,7 +213,7 @@ const AssistantMessage: FC = () => {
           <MarkdownText key={`text-${idx}`} text={text} />
         ))}
 
-        {isRunning && !hasText && <InlineThinking agentName={agentName ?? 'El asistente'} />}
+        {status && <InlineThinking label={status} />}
 
         {tools.foldable && (
           <button
