@@ -75,6 +75,19 @@ class TestLiteLlmProxyKeyResolution:
             resolve_litellm_proxy_key(self._cfg())
         assert exc.value.details == {"slug": "bastos"}
 
+    def test_falls_back_to_the_master_key_of_a_gateway_without_virtual_keys(self) -> None:
+        assert resolve_litellm_proxy_key(self._cfg(), master_key="sk-master") == "sk-master"
+
+    def test_prefers_the_agent_virtual_key_over_the_master_key(self) -> None:
+        assert (
+            resolve_litellm_proxy_key(self._cfg("sk-virtual"), master_key="sk-master")
+            == "sk-virtual"
+        )
+
+    def test_an_empty_master_key_still_fails_closed(self) -> None:
+        with pytest.raises(MissingLiteLlmVirtualKeyError):
+            resolve_litellm_proxy_key(self._cfg(), master_key="")
+
 
 class TestBuildAgent:
     """build_agent is what registry.load_all() calls per agent — guard its two
@@ -122,4 +135,23 @@ class TestBuildAgent:
         assert isinstance(agent.model, OpenAIChat)
         assert agent.model.base_url == "http://litellm:4000/v1"
         assert agent.model.api_key == "sk-virtual"
+        assert agent.model.extra_body == {"api_key": "sk-ant-agent"}
+
+    def test_gateway_without_virtual_keys_authenticates_with_the_master_key(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "agno_agent_builder.builder.build_mcp_tools", lambda mcp_url, cfg: MagicMock()
+        )
+
+        agent = build_agent(
+            self._cfg(virtual_key=None),
+            db=MagicMock(),
+            mcp_url="http://mcp:9000",
+            litellm_proxy_url="http://litellm:4000/v1",
+            litellm_master_key="sk-master",
+        )
+
+        assert isinstance(agent.model, OpenAIChat)
+        assert agent.model.api_key == "sk-master"
         assert agent.model.extra_body == {"api_key": "sk-ant-agent"}
