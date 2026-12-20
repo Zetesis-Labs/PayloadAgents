@@ -46,3 +46,4 @@ export {
   type McpAppsOptions,
   useAgentChat
 } from './runtime/AgentChatProvider'
+export type { McpAppTheme } from './runtime/mcp-app-host-context'

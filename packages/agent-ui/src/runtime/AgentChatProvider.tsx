@@ -27,6 +27,7 @@ import {
 } from 'react'
 import { alertForRunError, RUN_FAILED_MESSAGE } from '../lib/refusal'
 import type { LimitAction, LinkComponent, UsageSnapshot } from '../lib/types'
+import { chatLookOfDocument, type McpAppTheme, mcpAppHostContext } from './mcp-app-host-context'
 import { createPortalAgent } from './portal-agent'
 
 /**
@@ -110,6 +111,11 @@ export interface McpAppsOptions {
    * Public Suffix List for the isolation to hold.
    */
   sandbox?: McpAppSandboxConfig
+  /**
+   * The theme views are told to use, `light` by default. Views also get the chat card's colours and font, read from
+   * the page when the chat mounts.
+   */
+  theme?: McpAppTheme
 }
 
 const MCP_APP_HOST_INFO = { name: '@zetesis/agent-ui', version: '0.1' }
@@ -123,6 +129,7 @@ function useMcpAppsConfig(mcpApps: McpAppsOptions | undefined) {
   const url = mcpApps?.url
   const maxHeight = mcpApps?.maxHeight ?? 640
   const sandbox = mcpApps?.sandbox
+  const theme = mcpApps?.theme ?? 'light'
   return useMemo(
     () =>
       url
@@ -133,13 +140,14 @@ function useMcpAppsConfig(mcpApps: McpAppsOptions | undefined) {
                 hostInfo: MCP_APP_HOST_INFO,
                 maxHeight,
                 sandbox,
+                hostContext: mcpAppHostContext(theme, chatLookOfDocument()),
                 loadingFallback: MCP_APP_LOADING,
                 errorFallback: MCP_APP_FAILED
               })
             })
           })
         : undefined,
-    [url, maxHeight, sandbox]
+    [url, maxHeight, sandbox, theme]
   )
 }
 
