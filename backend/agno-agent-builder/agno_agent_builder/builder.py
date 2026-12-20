@@ -26,13 +26,14 @@ def build_agent(
     tool_protocol: str | None = None,
     output_format: str | None = None,
     litellm_proxy_url: str,
+    litellm_master_key: str | None = None,
 ) -> Agent:
     """Construct an Agno Agent from a normalized AgentConfig."""
     llm_model = cfg.llm_model.strip()
     if not llm_model or llm_model.startswith("/") or llm_model.endswith("/"):
         raise InvalidModelError(slug=cfg.slug, llm_model=cfg.llm_model)
 
-    proxy_key = resolve_litellm_proxy_key(cfg)
+    proxy_key = resolve_litellm_proxy_key(cfg, master_key=litellm_master_key)
 
     return Agent(
         name=cfg.name,
@@ -60,14 +61,18 @@ def build_agent(
     )
 
 
-def resolve_litellm_proxy_key(cfg: AgentConfig) -> str:
-    """The per-agent virtual key used to authenticate with the LiteLLM gateway.
+def resolve_litellm_proxy_key(cfg: AgentConfig, *, master_key: str | None = None) -> str:
+    """The key that authenticates an agent with the LiteLLM gateway.
 
-    Fail-closed: an agent without a synced virtual key cannot reach the gateway.
+    The agent's own virtual key when it has one. Otherwise the gateway's master
+    key, if the runtime was given one: a gateway without a database has no
+    virtual keys. Fail-closed: with neither, the agent cannot reach the gateway.
     """
-    if not cfg.litellm_virtual_key:
-        raise MissingLiteLlmVirtualKeyError(slug=cfg.slug)
-    return cfg.litellm_virtual_key.get_secret_value()
+    if cfg.litellm_virtual_key:
+        return cfg.litellm_virtual_key.get_secret_value()
+    if master_key:
+        return master_key
+    raise MissingLiteLlmVirtualKeyError(slug=cfg.slug)
 
 
 def build_model(

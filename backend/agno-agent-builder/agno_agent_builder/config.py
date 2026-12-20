@@ -75,3 +75,7 @@ class RuntimeConfig(BaseModel):
     # forwarded per-request via extra_body, while the agent's per-agent virtual
     # key authenticates with the proxy.
     litellm_proxy_url: str
+    # Optional master key for a gateway without virtual keys (a LiteLLM with no
+    # database). Only an agent without its own virtual key falls back to it;
+    # left unset, such an agent fails closed.
+    litellm_master_key: SecretStr | None = None
