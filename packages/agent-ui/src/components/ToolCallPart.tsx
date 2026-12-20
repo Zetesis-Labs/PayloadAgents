@@ -91,6 +91,24 @@ export function isToolCallRunning(call: { result?: unknown; isError?: boolean })
   return call.result === undefined && !call.isError
 }
 
+/** A tool call that carries an MCP App: a `ui://` view the chat renders instead of its card. */
+export function hasMcpApp(call: { mcp?: { app?: { resourceUri?: unknown } } }): boolean {
+  const uri = call.mcp?.app?.resourceUri
+  return typeof uri === 'string' && uri.startsWith('ui://')
+}
+
+/**
+ * Splits a message's tool calls into the views it shows and the cards it folds. A view is part of the answer, so it
+ * is always shown; only the cards fold. Without a renderer for views, every call is a card, as before.
+ */
+export function splitToolCalls<T extends { mcp?: { app?: { resourceUri?: unknown } } }>(
+  calls: readonly T[],
+  rendersViews: boolean
+): { views: T[]; cards: T[] } {
+  if (!rendersViews) return { views: [], cards: [...calls] }
+  return { views: calls.filter(hasMcpApp), cards: calls.filter(call => !hasMcpApp(call)) }
+}
+
 export interface FoldedToolCalls<T> {
   /** The calls to render: all of them when expanded, otherwise only the current one. */
   visible: T[]

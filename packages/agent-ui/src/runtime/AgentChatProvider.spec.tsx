@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { type AssistantClient, type ThreadMessageLike, useAui } from '@assistant-ui/react'
+import { type AssistantClient, type ThreadMessageLike, useAui, useAuiState } from '@assistant-ui/react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AgentThread } from '../components/AgentThread'
 import { answerTokens } from '../lib/run-usage'
 import { AgentChatProvider, type AgentChatProviderProps } from './AgentChatProvider'
 
@@ -57,6 +58,12 @@ function stubChatEndpoint(respond: (runNumber: number) => Response) {
   const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (url.endsWith('/usage')) return Response.json({ daily_limit: 100, daily_used: 0, daily_remaining: 100 })
+    if (url.endsWith('/api/mcp-apps'))
+      return Response.json({
+        uri: 'ui://escohotado/book-passage.html',
+        mimeType: 'text/html;profile=mcp-app',
+        html: '<p>vista</p>'
+      })
     runs++
     return respond(runs)
   })
@@ -231,5 +238,108 @@ describe('AgentChatProvider', () => {
 
     expect(client().composer.getState().text).toBe('')
     expect(messageTexts()[0]).toBe('¿Qué pensaba de la religión?')
+  })
+})
+
+const PASSAGE_VIEW = 'ui://escohotado/book-passage.html'
+
+/** A run that reads a passage, with the view the portal's chat guard adds after the tool's result. */
+function passageRun(runId: string) {
+  const call = `call-${runId}`
+  const result = JSON.stringify({ collection: 'books_chunk', chunks: [{ id: '18_chunk_4', parent_doc_id: '18' }] })
+  return [
+    { type: 'RUN_STARTED', threadId: THREAD, runId },
+    { type: 'TEXT_MESSAGE_START', messageId: `pm-${runId}`, role: 'assistant' },
+    { type: 'TEXT_MESSAGE_END', messageId: `pm-${runId}` },
+    { type: 'TOOL_CALL_START', toolCallId: call, toolCallName: 'get_chunks_by_parent', parentMessageId: `pm-${runId}` },
+    { type: 'TOOL_CALL_ARGS', toolCallId: call, delta: '{"collection":"books_chunk","parent_doc_id":"18"}' },
+    { type: 'TOOL_CALL_END', toolCallId: call },
+    { type: 'TOOL_CALL_RESULT', messageId: `tool-${runId}`, toolCallId: call, content: result, role: 'tool' },
+    {
+      type: 'ACTIVITY_SNAPSHOT',
+      messageId: `mcp-app:${call}`,
+      activityType: 'mcp-apps',
+      content: { toolCallId: call, resourceUri: PASSAGE_VIEW, result: { content: [{ type: 'text', text: result }] } },
+      replace: true
+    },
+    { type: 'TEXT_MESSAGE_START', messageId: `m-${runId}`, role: 'assistant' },
+    { type: 'TEXT_MESSAGE_CONTENT', messageId: `m-${runId}`, delta: 'Dice esto.' },
+    { type: 'TEXT_MESSAGE_END', messageId: `m-${runId}` },
+    { type: 'RUN_FINISHED', threadId: THREAD, runId }
+  ]
+}
+
+describe('AgentChatProvider with MCP Apps', () => {
+  let rendersViews: boolean | undefined
+  const ViewsProbe = () => {
+    rendersViews = useAuiState(s => s.tools.mcpApp !== undefined)
+    return null
+  }
+
+  async function renderThread(props: Partial<AgentChatProviderProps> = {}) {
+    // jsdom measures nothing; the thread's viewport only needs to be able to watch.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    )
+    await act(async () => {
+      root.render(
+        <AgentChatProvider endpoint="/api/chat" agentSlug="escohotado-rag-model" {...props}>
+          <Probe />
+          <ViewsProbe />
+          <AgentThread />
+        </AgentChatProvider>
+      )
+    })
+  }
+
+  /** Requests the views made to the portal's MCP Apps route. */
+  const viewRequests = (fetchMock: ReturnType<typeof stubChatEndpoint>) =>
+    fetchMock.mock.calls
+      .filter(([input]) => String(input) === '/api/mcp-apps')
+      .map(([, init]) => JSON.parse(String(init?.body)) as { method: string; params: unknown })
+
+  it('renders a tool call with a view by asking the portal route for it', async () => {
+    const fetchMock = stubChatEndpoint(n => sseResponse(passageRun(`run${n}`)))
+    await renderThread({ mcpApps: { url: '/api/mcp-apps' } })
+    expect(rendersViews).toBe(true)
+
+    await act(async () => {
+      client().thread.append('¿Qué dice del opio?')
+    })
+    await waitForIdle()
+
+    const answer = client().thread.getState().messages.at(-1)
+    const call = answer?.content.find(part => part.type === 'tool-call')
+    expect(call).toMatchObject({ toolName: 'get_chunks_by_parent', mcp: { app: { resourceUri: PASSAGE_VIEW } } })
+    expect(call?.type === 'tool-call' && call.result).toEqual({
+      content: [{ type: 'text', text: expect.stringContaining('18_chunk_4') }]
+    })
+    await vi.waitFor(() => {
+      expect(viewRequests(fetchMock)).toContainEqual({
+        method: 'mcp-apps/read-resource',
+        params: { uri: PASSAGE_VIEW }
+      })
+    })
+    // The view is not one more card in the folded list of queries.
+    expect(container.textContent).not.toContain('get_chunks_by_parent')
+  })
+
+  it('leaves tool calls as cards and asks for no view without the option', async () => {
+    const fetchMock = stubChatEndpoint(n => sseResponse(passageRun(`run${n}`)))
+    await renderThread()
+    expect(rendersViews).toBe(false)
+
+    await act(async () => {
+      client().thread.append('¿Qué dice del opio?')
+    })
+    await waitForIdle()
+
+    expect(container.textContent).toContain('get_chunks_by_parent')
+    expect(viewRequests(fetchMock)).toEqual([])
   })
 })

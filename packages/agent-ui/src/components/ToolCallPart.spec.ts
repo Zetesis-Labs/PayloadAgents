@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { foldToolCalls, toolCallQuery } from './ToolCallPart'
+import { foldToolCalls, splitToolCalls, toolCallQuery } from './ToolCallPart'
 
 describe('toolCallQuery', () => {
   it('reads the query a search tool is running with, partial or complete', () => {
@@ -44,5 +44,22 @@ describe('foldToolCalls', () => {
     const expanded = foldToolCalls([done('a'), running('b'), done('c')], true)
     expect(ids(expanded.visible)).toEqual(['a', 'b', 'c'])
     expect(expanded.foldable).toBe(true)
+  })
+})
+
+describe('splitToolCalls', () => {
+  const search = { toolCallId: 'a', result: 'r' }
+  const passage = { toolCallId: 'b', result: 'r', mcp: { app: { resourceUri: 'ui://escohotado/book-passage.html' } } }
+  const notAView = { toolCallId: 'c', result: 'r', mcp: { app: { resourceUri: 'https://example.com/x.html' } } }
+
+  it('shows views apart from the cards, which still fold among themselves', () => {
+    const { views, cards } = splitToolCalls([search, passage, notAView], true)
+    expect(views.map(call => call.toolCallId)).toEqual(['b'])
+    expect(cards.map(call => call.toolCallId)).toEqual(['a', 'c'])
+    expect(foldToolCalls(cards, false).visible.map(call => call.toolCallId)).toEqual(['c'])
+  })
+
+  it('leaves every call a card when the chat renders no views', () => {
+    expect(splitToolCalls([search, passage], false)).toEqual({ views: [], cards: [search, passage] })
   })
 })

@@ -43,5 +43,6 @@ export {
   AgentChatProvider,
   type AgentChatProviderProps,
   type GenerateHref,
+  type McpAppsOptions,
   useAgentChat
 } from './runtime/AgentChatProvider'

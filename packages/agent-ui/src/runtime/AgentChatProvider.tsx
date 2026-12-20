@@ -4,9 +4,14 @@ import type { ThreadHistoryAdapter } from '@assistant-ui/core'
 import {
   type AssistantRuntime,
   AssistantRuntimeProvider,
+  AuiConfig,
   ExportedMessageRepository,
+  McpAppRenderer,
+  type McpAppSandboxConfig,
+  McpAppsRemoteHost,
   type ThreadMessageLike,
-  type ThreadRuntime
+  type ThreadRuntime,
+  Tools
 } from '@assistant-ui/react'
 import { useAgUiRuntime } from '@assistant-ui/react-ag-ui'
 import {
@@ -85,7 +90,57 @@ export interface AgentChatProviderProps {
   initialMessages?: ThreadMessageLike[]
   /** Extra headers forwarded with every request (e.g. embed JWT). */
   headers?: Record<string, string>
+  /**
+   * MCP Apps: tool calls that carry a `ui://` view (an `mcp-apps` activity or `_meta.ui.resourceUri` on their result)
+   * render it inside the answer, in a sandboxed frame. `url` is the portal route that answers the view's requests
+   * (`McpAppsRemoteHost`): it must check who asks and which tools and views they may reach. Without it, tool calls
+   * render as before.
+   */
+  mcpApps?: McpAppsOptions
   children: ReactNode
+}
+
+export interface McpAppsOptions {
+  url: string
+  /** Tallest a view grows inside the answer, in pixels. */
+  maxHeight?: number
+  /**
+   * Where the views' frame is isolated. By default assistant-ui loads its Safe Content Frame shim from
+   * `scf.auiusercontent.com`; `unsafeShimDomain` serves it from a domain the portal hosts instead, which must be on the
+   * Public Suffix List for the isolation to hold.
+   */
+  sandbox?: McpAppSandboxConfig
+}
+
+const MCP_APP_HOST_INFO = { name: '@zetesis/agent-ui', version: '0.1' }
+const MCP_APP_LOADING = <p className="px-3 py-2 text-xs text-muted-foreground">Abriendo la vista…</p>
+const MCP_APP_FAILED = (
+  <p className="px-3 py-2 text-xs text-muted-foreground">No se pudo abrir la vista de esta consulta.</p>
+)
+
+/** The `tools` scope that renders MCP Apps, or nothing when the chat has none. */
+function useMcpAppsConfig(mcpApps: McpAppsOptions | undefined) {
+  const url = mcpApps?.url
+  const maxHeight = mcpApps?.maxHeight ?? 640
+  const sandbox = mcpApps?.sandbox
+  return useMemo(
+    () =>
+      url
+        ? AuiConfig({
+            tools: Tools({
+              mcpApp: McpAppRenderer({
+                host: McpAppsRemoteHost({ url }),
+                hostInfo: MCP_APP_HOST_INFO,
+                maxHeight,
+                sandbox,
+                loadingFallback: MCP_APP_LOADING,
+                errorFallback: MCP_APP_FAILED
+              })
+            })
+          })
+        : undefined,
+    [url, maxHeight, sandbox]
+  )
 }
 
 /**
@@ -128,6 +183,7 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
   initialThreadId,
   initialMessages,
   headers,
+  mcpApps,
   children
 }) => {
   const [usage, setUsage] = useState<UsageSnapshot | null>(null)
@@ -253,6 +309,8 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
     }
   }, [initialMessages])
 
+  const mcpAppsConfig = useMcpAppsConfig(mcpApps)
+
   const runtime = useAgUiRuntime({
     agent,
     // Agno opens every run with an empty assistant message that carries the
@@ -294,7 +352,9 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
 
   return (
     <AgentChatContext.Provider value={contextValue}>
-      <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>
+      <AssistantRuntimeProvider runtime={runtime} config={mcpAppsConfig}>
+        {children}
+      </AssistantRuntimeProvider>
     </AgentChatContext.Provider>
   )
 }

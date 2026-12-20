@@ -20,7 +20,7 @@ import { MessageBubble } from './MessageBubble'
 import { runStatusLabel } from './run-status'
 import { Sources } from './Sources'
 import { TokenUsageBar } from './TokenUsageBar'
-import { buildToolCallPart, collectSources, foldToolCalls, isToolCallRunning } from './ToolCallPart'
+import { buildToolCallPart, collectSources, foldToolCalls, isToolCallRunning, splitToolCalls } from './ToolCallPart'
 
 export interface AgentThreadProps {
   welcomeTitle?: string
@@ -184,6 +184,8 @@ const AssistantMessage: FC = () => {
   // assistant text).
   const content = useAuiState(s => s.message.content)
   const isRunning = useAuiState(s => s.message.status?.type === 'running')
+  // Set when the provider was given `mcpApps`: tool calls with a view render it.
+  const McpApp = useAuiState(s => s.tools.mcpApp?.render)
 
   const textParts: { idx: number; text: string }[] = []
   const toolParts: ToolCallMessagePart[] = []
@@ -205,8 +207,9 @@ const AssistantMessage: FC = () => {
   // per tool call. Matches the pre-migration UX.
   const aggregatedSources = collectSources(undefined, toolParts)
 
-  // Several calls fold into one row so they do not push the answer down.
-  const tools = foldToolCalls(toolParts, toolsExpanded)
+  // Views are part of the answer and always show; several cards fold into one row so they do not push it down.
+  const { views, cards } = splitToolCalls(toolParts, McpApp !== undefined)
+  const tools = foldToolCalls(cards, toolsExpanded)
 
   return (
     <MessagePrimitive.Root className="flex justify-start py-4 w-full">
@@ -217,6 +220,19 @@ const AssistantMessage: FC = () => {
 
         {status && <InlineThinking label={status} />}
 
+        {McpApp &&
+          views.map(part => (
+            <div key={`app-${part.toolCallId}`} className="mt-3 overflow-hidden rounded-lg border border-border/60">
+              <McpApp
+                {...part}
+                status={isToolCallRunning(part) ? { type: 'running' as const } : { type: 'complete' as const }}
+                addResult={NOOP}
+                resume={NOOP}
+                respondToApproval={NOOP_ASYNC}
+              />
+            </div>
+          ))}
+
         {tools.foldable && (
           <button
             type="button"
@@ -226,7 +242,7 @@ const AssistantMessage: FC = () => {
             className="mt-3 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             {toolsExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-            Ver las {toolParts.length} consultas
+            Ver las {cards.length} consultas
           </button>
         )}
 

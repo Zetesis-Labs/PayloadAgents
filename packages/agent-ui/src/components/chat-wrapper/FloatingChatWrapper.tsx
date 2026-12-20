@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Bot, History, Maximize2, MessageCircle, Minimize2, Plus, X } from 'lucide-react'
 import type { ComponentType } from 'react'
 
-import { AgentChatProvider } from '../../runtime/AgentChatProvider'
+import { AgentChatProvider, type McpAppsOptions } from '../../runtime/AgentChatProvider'
 import { AgentThread } from '../AgentThread'
 import { AgentThreadList } from '../AgentThreadList'
 import { AgentSelector } from './AgentSelector'
@@ -82,6 +82,8 @@ export interface FloatingChatWrapperProps {
   chatEndpoint?: string
   LinkComponent?: ComponentType<{ href: string; children: React.ReactNode; className?: string }>
   ImageComponent?: ComponentType<ImageComponentProps>
+  /** MCP Apps: tool calls with a view render it inside the answer. See `AgentChatProviderProps.mcpApps`. */
+  mcpApps?: McpAppsOptions
 }
 
 export function FloatingChatWrapper({
@@ -89,7 +91,8 @@ export function FloatingChatWrapper({
   dataSource,
   chatEndpoint = '/api/chat',
   LinkComponent,
-  ImageComponent
+  ImageComponent,
+  mcpApps
 }: FloatingChatWrapperProps) {
   const { open, maximized, historyOpen, openPanel, closePanel, toggleMaximized, toggleHistory, closeHistory } =
     usePanelState()
@@ -227,6 +230,7 @@ export function FloatingChatWrapper({
                 <AgentChatProvider
                   key={`${agent.slug}:${threadKey}`}
                   endpoint={chatEndpoint}
+                  mcpApps={mcpApps}
                   agentSlug={agent.slug}
                   agentName={agent.name}
                   initialThreadId={loadedThread?.id}
