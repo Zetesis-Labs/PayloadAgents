@@ -1,5 +1,16 @@
 # @zetesis/payload-agents-core
 
+## [0.9.0](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-core-v0.8.2...payload-agents-core-v0.9.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **payload-agents-core:** requires an Agno 3 runtime (the `agno.agno_runs` table).
+
+### Features
+
+* **payload-agents-core:** count daily token usage from agno_runs ([31a6053](https://github.com/Zetesis-Labs/PayloadAgents/commit/31a605350468e9f3117147bb073b0fac4cb4aee5))
+
 ## [0.8.2](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-core-v0.8.1...payload-agents-core-v0.8.2) (2026-12-06)
 
 

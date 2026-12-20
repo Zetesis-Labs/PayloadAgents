@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/Zetesis-Labs/PayloadAgents/compare/agno-microsoft-teams-v0.1.2...agno-microsoft-teams-v0.2.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **agno-agent-builder:** a database written by Agno 2 must be migrated with `migrate_database()` (or `POST /databases/all/migrate`) before an Agno 3 runtime serves traffic; otherwise reads raise MigrationRequiredError.
+
+### Features
+
+* **agno-agent-builder:** upgrade to Agno 3.3.5 ([34224ec](https://github.com/Zetesis-Labs/PayloadAgents/commit/34224ecb0889f29e1c7bb8e95736d41d41d58af7))
+
 ## [0.1.2](https://github.com/Zetesis-Labs/PayloadAgents/compare/agno-microsoft-teams-v0.1.1...agno-microsoft-teams-v0.1.2) (2026-05-17)
 
 

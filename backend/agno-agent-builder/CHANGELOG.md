@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.0](https://github.com/Zetesis-Labs/PayloadAgents/compare/agno-agent-builder-v0.1.16...agno-agent-builder-v0.2.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **agno-agent-builder:** a database written by Agno 2 must be migrated with `migrate_database()` (or `POST /databases/all/migrate`) before an Agno 3 runtime serves traffic; otherwise reads raise MigrationRequiredError.
+
+### Features
+
+* **agno-agent-builder:** accept a LiteLLM master key for gateways without virtual keys ([397d6e0](https://github.com/Zetesis-Labs/PayloadAgents/commit/397d6e084ca4bdaf6a13daeeaff1b51a67dfc8aa))
+* **agno-agent-builder:** upgrade to Agno 3.3.5 ([34224ec](https://github.com/Zetesis-Labs/PayloadAgents/commit/34224ecb0889f29e1c7bb8e95736d41d41d58af7))
+
+
+### Bug Fixes
+
+* **agno-agent-builder:** fail the migration when the store stays on the v2 layout ([6de64da](https://github.com/Zetesis-Labs/PayloadAgents/commit/6de64dace1d382a415c5763e35cf7b2b35d75cbf))
+
 ## [0.1.16](https://github.com/Zetesis-Labs/PayloadAgents/compare/agno-agent-builder-v0.1.15...agno-agent-builder-v0.1.16) (2026-07-06)
 
 
