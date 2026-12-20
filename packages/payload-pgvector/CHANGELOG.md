@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-pgvector-v0.1.6...payload-pgvector-v0.1.7) (2026-12-20)
+
+
+### Bug Fixes
+
+* **payload-pgvector:** reject invalid embedding response indices ([65c8216](https://github.com/Zetesis-Labs/PayloadAgents/commit/65c82165e6861f8f1dc37f40de3fee1bd461ce56))
+
 ## [0.1.6](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-pgvector-v0.1.5...payload-pgvector-v0.1.6) (2026-12-19)
 
 
