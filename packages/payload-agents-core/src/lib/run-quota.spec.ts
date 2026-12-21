@@ -106,6 +106,14 @@ describe('claimRun', () => {
 })
 
 describe('readRunQuota', () => {
+  it('tells the consumer which agent is open, so it can show that agent\'s own quota', async () => {
+    const read = vi.fn(async () => ({ unit: 'preguntas', used: 2, limit: 5 }))
+    const { ctx } = fakeContext()
+    const quota = await readRunQuota({ read, claim: async () => null }, { ...ctx, agentSlug: 'oraculo-plus' })
+    expect(read).toHaveBeenCalledWith(expect.objectContaining({ agentSlug: 'oraculo-plus' }))
+    expect(quota).toMatchObject({ used: 2, limit: 5 })
+  })
+
   it('returns the wire shape with what is left', async () => {
     const quota: RunQuota = { read: async () => state, claim: async () => null }
     expect(await readRunQuota(quota, fakeContext().ctx)).toEqual({
