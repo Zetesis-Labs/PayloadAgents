@@ -82,8 +82,11 @@ export interface RunQuotaContext {
  * state in the chat. Both functions return `null` for people whose runs are not counted.
  */
 export interface RunQuota {
-  /** The person's state now, for the usage bar. */
-  read: (ctx: RunQuotaContext) => Promise<RunQuotaState | null>
+  /**
+   * The person's state now, for the usage bar. `agentSlug` is the agent whose chat is open, when the chat says which:
+   * a consumer that counts some agents apart shows that agent's own state.
+   */
+  read: (ctx: RunQuotaContext & { agentSlug?: string }) => Promise<RunQuotaState | null>
   /**
    * Counts one run, or refuses it. Called after every other check passes and right before the run reaches the
    * agent-runtime. Must be atomic: concurrent messages from the same person must not overshoot the limit. A throw

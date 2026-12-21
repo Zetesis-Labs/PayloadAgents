@@ -80,7 +80,7 @@ export async function claimRun(
 /** The person's quota for the usage bar; `null` when there is none or it cannot be read. */
 export async function readRunQuota(
   runQuota: RunQuota | undefined,
-  ctx: { user: TypedUser; payload: Payload }
+  ctx: { user: TypedUser; payload: Payload; agentSlug?: string }
 ): Promise<QuotaPayload | null> {
   if (!runQuota) return null
   try {
