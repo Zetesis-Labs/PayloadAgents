@@ -140,7 +140,9 @@ export const AgentChatProvider: FC<AgentChatProviderProps> = ({
     if (msg === null) setLimitAction(null)
   }, [])
 
-  const usageUrl = endpoint.endsWith('/') ? `${endpoint}usage` : `${endpoint}/usage`
+  // The bar is the open agent's: a consumer that counts some agents apart answers with that agent's own quota.
+  const usagePath = endpoint.endsWith('/') ? `${endpoint}usage` : `${endpoint}/usage`
+  const usageUrl = agentSlug ? `${usagePath}?agentSlug=${encodeURIComponent(agentSlug)}` : usagePath
 
   const refreshUsage = useCallback(
     (isCurrent: () => boolean = () => true) => {

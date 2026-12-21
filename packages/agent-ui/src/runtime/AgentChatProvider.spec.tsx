@@ -56,7 +56,7 @@ function stubChatEndpoint(respond: (runNumber: number) => Response) {
   let runs = 0
   const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.endsWith('/usage')) return Response.json({ daily_limit: 100, daily_used: 0, daily_remaining: 100 })
+    if (url.includes('/usage')) return Response.json({ daily_limit: 100, daily_used: 0, daily_remaining: 100 })
     runs++
     return respond(runs)
   })
