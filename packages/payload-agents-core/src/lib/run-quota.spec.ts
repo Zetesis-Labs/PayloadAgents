@@ -106,7 +106,7 @@ describe('claimRun', () => {
 })
 
 describe('readRunQuota', () => {
-  it('tells the consumer which agent is open, so it can show that agent\'s own quota', async () => {
+  it("tells the consumer which agent is open, so it can show that agent's own quota", async () => {
     const read = vi.fn(async () => ({ unit: 'preguntas', used: 2, limit: 5 }))
     const { ctx } = fakeContext()
     const quota = await readRunQuota({ read, claim: async () => null }, { ...ctx, agentSlug: 'oraculo-plus' })
