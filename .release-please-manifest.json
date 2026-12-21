@@ -1,8 +1,8 @@
 {
-  "packages/agent-ui": "0.1.8",
+  "packages/agent-ui": "0.1.9",
   "packages/mcp-typesense": "0.6.6",
   "packages/nexus-queue": "0.1.1",
-  "packages/payload-agents-core": "0.9.0",
+  "packages/payload-agents-core": "0.9.1",
   "packages/payload-documents": "0.6.0",
   "packages/payload-indexer": "0.5.0",
   "packages/payload-lexical-blocks-builder": "0.2.5",
