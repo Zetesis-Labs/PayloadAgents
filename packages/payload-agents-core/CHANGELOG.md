@@ -1,5 +1,12 @@
 # @zetesis/payload-agents-core
 
+## [0.9.1](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-core-v0.9.0...payload-agents-core-v0.9.1) (2026-12-21)
+
+
+### Features
+
+* **payload-agents-core:** tell the run quota which agent's chat asks for the bar ([f67a4e0](https://github.com/Zetesis-Labs/PayloadAgents/commit/f67a4e0cdb5b767b12dff068455e35d28fade7bb))
+
 ## [0.9.0](https://github.com/Zetesis-Labs/PayloadAgents/compare/payload-agents-core-v0.8.2...payload-agents-core-v0.9.0) (2026-12-20)
 
 

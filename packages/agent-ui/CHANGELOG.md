@@ -1,5 +1,12 @@
 # @zetesis/agent-ui
 
+## [0.1.9](https://github.com/Zetesis-Labs/PayloadAgents/compare/agent-ui-v0.1.8...agent-ui-v0.1.9) (2026-12-21)
+
+
+### Features
+
+* **agent-ui:** ask for the usage bar of the agent that is open ([078d9a1](https://github.com/Zetesis-Labs/PayloadAgents/commit/078d9a1e5bfc4958765383c477949e00c7b8e25f))
+
 ## [0.1.8](https://github.com/Zetesis-Labs/PayloadAgents/compare/agent-ui-v0.1.7...agent-ui-v0.1.8) (2026-12-19)
 
 
